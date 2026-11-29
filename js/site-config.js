@@ -110,6 +110,12 @@ window.ensureAdminPanelLoaded = function () {
       // 要補顯示返）。
       // v1.242.2：標記管理員身份已確認，並通知其他模組（例如 Study with me 功能表按鈕）重新判斷
       window.adminIdsLoaded = true;
+      // v1.253.3：記住呢部裝置上次確認係管理員嘅帳號，下次重新整理時
+      // 喺名單未讀到之前先顯示「管理後台」入口（只係顯示，權限仍由規則把關）
+      try {
+        if (isCurrentUserAdmin()) localStorage.setItem('cm_admin_hint', window.currentUser.loginId);
+        else localStorage.removeItem('cm_admin_hint');
+      } catch (e) { /* 私密瀏覽模式可能用唔到 localStorage */ }
       // v1.244.0：確認係管理員就喺背景預先下載管理後台程式
       if (isCurrentUserAdmin()) window.ensureAdminPanelLoaded().catch(() => {});
       if (typeof window.onAdminStatusKnown === 'function') window.onAdminStatusKnown();
@@ -167,13 +173,22 @@ window.ensureAdminPanelLoaded = function () {
     }
 
     // 更新 header 度嗰粒「⚙️ 管理後台」入口掣顯唔顯示（淨係俾管理員睇到）
+    // v1.253.3：名單未讀到之前，如果呢部裝置上次確認過呢個帳號係管理員，就先顯示入口
+    function adminHintMatches() {
+      if (window.adminIdsLoaded === true) return false;
+      try {
+        const hint = localStorage.getItem('cm_admin_hint');
+        return !!(hint && window.currentUser && window.currentUser.loginId === hint);
+      } catch (e) { return false; }
+    }
     function updateAdminEntryButton() {
       const btn = document.getElementById('header-admin-btn');
-      if (btn) btn.style.display = isCurrentUserAdmin() ? 'inline-flex' : 'none';
+      if (btn) btn.style.display = (isCurrentUserAdmin() || adminHintMatches()) ? 'inline-flex' : 'none';
     }
     window.updateAdminEntryButton = updateAdminEntryButton;
 
     let adminAuthCheckTimer = null;
+    let adminIdsWaitTicks = 0;
     let adminRoomsUnsubscribe = null;
     let adminQaUnsubscribe = null;
     let adminUsersUnsubscribe = null;
@@ -220,7 +235,12 @@ window.ensureAdminPanelLoaded = function () {
         return;
       }
 
-      if (typeof window.currentUser === 'undefined') {
+      // v1.253.3：已登入但管理員名單未讀到 → 繼續等，唔好先顯示「沒有權限」再跳去後台
+      const waitingForAdminIds = window.currentUser && window.adminIdsLoaded !== true && adminIdsWaitTicks < 50; // 最多等 10 秒
+      if (typeof window.currentUser === 'undefined' || waitingForAdminIds) {
+        if (waitingForAdminIds) adminIdsWaitTicks++;
+        if (appEl) appEl.style.display = 'none';
+        if (deniedEl) deniedEl.style.display = 'none';
         clearTimeout(adminAuthCheckTimer);
         adminAuthCheckTimer = setTimeout(checkAdminHashRoute, 200);
         return;
