@@ -252,6 +252,9 @@
       if (tabId === 'tutor-materials' && typeof window.renderTutorMaterialsTab === 'function') {
         window.renderTutorMaterialsTab();
       }
+      if (tabId === 'tutor-profile' && typeof window.renderTutorProfileTab === 'function') {
+        window.renderTutorProfileTab();
+      }
 
       // 「溫習資源」分頁（學生專用）一開就即刻載入導師名錄，函式定義喺
       // tutor-panel.js

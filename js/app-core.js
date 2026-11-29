@@ -21,7 +21,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
     import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
     import { getAuth, initializeAuth, indexedDBLocalPersistence, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
     import { getFirestore, initializeFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, increment, query, where, orderBy, limit, arrayUnion, arrayRemove, documentId, startAfter, runTransaction, getCountFromServer, writeBatch } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js";
+    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, getBytes, deleteObject } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
 
     // 正式站（concenmate.com）用嘅真正 Firebase 專案 —— 有真實學生資料。
@@ -90,7 +90,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
     window.db = db;
     window.fs = { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, increment, query, where, orderBy, limit, arrayUnion, arrayRemove, documentId, startAfter, runTransaction, getCountFromServer, writeBatch };
     window.storage = storage;
-    window.storageApi = { ref: storageRef, uploadBytes, getDownloadURL, deleteObject };
+    window.storageApi = { ref: storageRef, uploadBytes, getDownloadURL, getBytes, deleteObject };
 
     // v1.225.0：停權狀態（永久停權 suspended，或暫時停權 suspendedUntil 未到期）
     window.isSuspendedNow = function(u) {
@@ -954,7 +954,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       const toEmail = window.currentUser.contactEmail;
       if (!toEmail) { window.showToast(window.t('core.needFillEmailBeforeSave', '請先在上面填寫電郵地址，再按「儲存修改資料」'), '⚠️'); return; }
       const btn = document.getElementById('resend-verify-email-btn');
+      const gateBtn = document.getElementById('verify-gate-resend-btn');
       if (btn) { btn.disabled = true; btn.innerText = window.t('common.sendingDots', '發送中...'); }
+      if (gateBtn) gateBtn.disabled = true;
+      let sentOk = false;
       try {
         const res = await window.sendVerificationEmail();
         if (res && res.alreadyVerified) {
@@ -965,12 +968,65 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
           return;
         }
         window.currentUser.emailVerified = false;
-        window.showToast(window.t('core.resendVerifyEmailSuccess', '已重新發送驗證電郵，請查看你的信箱（包括垃圾郵件夾）'), '📧');
+        sentOk = true;
+        window.showToast(window.t('verify.emailCodeSentToast', '已寄出驗證碼，請查看你的信箱（包括垃圾郵件夾）'), '');
         if (typeof window.updateProfileEmailVerifyUI === 'function') window.updateProfileEmailVerifyUI();
+        if (typeof window.updateUserAuthUI === 'function') window.updateUserAuthUI();
       } catch (e) {
         window.showToast(window.t('core.sendFailedTemplate', '發送失敗：{error}').replace('{error}', window.friendlyErrorText(e)), '❌');
       } finally {
         if (btn) { btn.disabled = false; btn.innerText = window.t('profile.resendVerifyBtn', '重新發送驗證電郵'); }
+        if (gateBtn) {
+          if (sentOk) window.startEmailCodeResendCooldown(); else gateBtn.disabled = false;
+        }
+      }
+    };
+
+    // v1.255.0：電郵驗證碼——重寄冷卻 60 秒
+    let emailCodeCooldownTimer = null;
+    window.startEmailCodeResendCooldown = function() {
+      const gateBtn = document.getElementById('verify-gate-resend-btn');
+      if (!gateBtn) return;
+      let left = 60;
+      clearInterval(emailCodeCooldownTimer);
+      gateBtn.disabled = true;
+      const tick = () => {
+        if (left <= 0) {
+          clearInterval(emailCodeCooldownTimer);
+          gateBtn.disabled = false;
+          gateBtn.innerText = window.t('verify.resendEmailCodeBtn', '重新寄出驗證碼');
+          return;
+        }
+        gateBtn.innerText = window.t('verify.resendIn', '{s} 秒後可重寄').replace('{s}', left);
+        left--;
+      };
+      tick();
+      emailCodeCooldownTimer = setInterval(tick, 1000);
+    };
+
+    // v1.255.0：輸入電郵驗證碼
+    let emailCodeSubmitting = false;
+    window.submitEmailVerifyCode = async function() {
+      if (emailCodeSubmitting || !window.currentUser || !auth.currentUser) return;
+      const input = document.getElementById('verify-gate-code');
+      const code = input ? input.value.trim() : '';
+      if (!/^[0-9]{6}$/.test(code)) { window.showToast(window.t('verify.badCode', '請輸入 6 位數字驗證碼'), '⚠️'); return; }
+      const btn = document.getElementById('verify-gate-confirm-btn');
+      emailCodeSubmitting = true;
+      if (btn) btn.disabled = true;
+      try {
+        await window.callCloudFunction('verifyEmailCode', { code });
+        window.currentUser.emailVerified = true;
+        if (input) input.value = '';
+        window.showToast(window.t('core.emailVerifiedWelcome', '電郵已驗證，歡迎使用 ConcenMate！'), '');
+        window.updateUserAuthUI();
+        if (typeof window.updateProfileEmailVerifyUI === 'function') window.updateProfileEmailVerifyUI();
+      } catch (e) {
+        window.showToast(window.friendlyErrorText ? window.friendlyErrorText(e) : (e.message || e), '⚠️');
+        if (input) input.select();
+      } finally {
+        emailCodeSubmitting = false;
+        if (btn) btn.disabled = false;
       }
     };
 
@@ -1314,7 +1370,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         // 用戶網絡有問題）都唔應該擋住成個註冊流程，所以特登唔用
         // await、亦都唔理佢嘅失敗
         if (newProfile.contactEmail && !googleUser) {
-          window.sendVerificationEmail().catch(e => console.error('寄驗證電郵失敗:', e));
+          window.sendVerificationEmail().then(() => { if (window.startEmailCodeResendCooldown) window.startEmailCodeResendCooldown(); }).catch(e => console.error('寄驗證電郵失敗:', e));
         }
 
         // 揀咗「🎓 我是導師」嗰邊嘅話，帳戶一建立好就即刻連同表格填低
@@ -1365,7 +1421,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
             window.showToast(window.t('core.registerSuccessTutorApplyFailedTemplate', `註冊成功！您的帳號 ID 是「${loginId}」。不過導師申請未能送出，請登入後在「我的帳戶」重新申請`).replace('{id}', loginId), "⚠️");
           }
         } else if (newProfile.contactEmail) {
-          window.showToast(window.t('core.registerSuccessNeedVerifyTemplate', `註冊成功！你的帳號 ID 是「${loginId}」，請記住以用作登入。另外請點擊已寄至你電郵的驗證連結，才能正式開始使用`).replace('{id}', loginId), "✨");
+          window.showToast(window.t('core.registerSuccessNeedVerifyCodeTemplate', `註冊成功！你的帳號 ID 是「${loginId}」，請記住以用作登入。最後一步：輸入寄到你電郵的 6 位數字驗證碼`).replace('{id}', loginId), "✨");
         } else {
           window.showToast(window.t('core.registerSuccessRememberIdTemplate', `註冊成功！你的帳號 ID 是「${loginId}」，記住他來登入`).replace('{id}', loginId), "✨");
         }
@@ -2385,7 +2441,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         if (!(document.getElementById('reg-tutor-school').value || '').trim()) { window.showToast(window.t('reg.needTutorSchool', '請填寫就讀／畢業院校'), '⚠️'); return; }
         if (!(document.getElementById('reg-tutor-major').value || '').trim()) { window.showToast(window.t('reg.needTutorMajor', '請填寫主修學科'), '⚠️'); return; }
         const ig = (document.getElementById('reg-tutor-instagram').value || '').trim().replace(/^@/, '');
-        if (!/^[A-Za-z0-9._]{1,30}$/.test(ig)) { window.showToast(window.t('reg.needTutorIg', '請填寫正確的 Instagram ID（只可包含英文字母、數字、句號及底線）'), '⚠️'); return; }
+        if (!/^[A-Za-z0-9._]{3,30}$/.test(ig)) { window.showToast(window.t('reg.needTutorIg3', '請填寫正確的 Instagram ID（最少 3 個字元，只可包含英文字母、數字、句號及底線）'), '⚠️'); return; }
         regState.step = 4;
         regRender();
         return;
@@ -2621,7 +2677,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         if (emailChanged) {
           window.currentUser.emailVerified = false;
           if (contactEmail) {
-            window.sendVerificationEmail().catch(e => console.error('寄驗證電郵失敗:', e));
+            window.sendVerificationEmail().then(() => { if (window.startEmailCodeResendCooldown) window.startEmailCodeResendCooldown(); }).catch(e => console.error('寄驗證電郵失敗:', e));
           }
         }
 

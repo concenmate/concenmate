@@ -392,16 +392,66 @@ exports.sendVerificationEmail = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async
     throw new HttpsError("failed-precondition", "此帳戶未登記有效的電郵地址");
   }
 
-  const token = crypto.randomBytes(24).toString("hex");
-  await userRef.update({ emailVerifyToken: token, emailVerified: false });
+  // v1.255.0：改為寄 6 位數字驗證碼（舊連結仍然有效，見 verifyEmailToken）
+  const codeRef = db.doc(`emailVerifyCodes/${uid}`);
+  const prev = await codeRef.get();
+  if (prev.exists && Date.now() - (prev.data().sentAt || 0) < 60 * 1000) {
+    throw new HttpsError("resource-exhausted", "請稍等一分鐘再重新寄出驗證碼");
+  }
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  await codeRef.set({
+    codeHash: schoolCodeHash(uid, code),
+    email: toEmail,
+    sentAt: Date.now(),
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    attempts: 0,
+  });
+  await userRef.update({ emailVerified: false, emailVerifyToken: admin.firestore.FieldValue.delete() });
 
-  const verifyLink = `${getSiteBaseUrl()}#verify-email=${uid}:${token}`;
   try {
-    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, toEmail, userData.username, verifyLink);
+    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, toEmail, userData.username, "", {
+      verify_code: code,
+      email_subject: "ConcenMate 電郵驗證碼",
+      email_message: "你的電郵驗證碼如下（10 分鐘內有效）：",
+    });
   } catch (e) {
     console.error("寄驗證電郵失敗:", e);
     throw new HttpsError("internal", "暫時未能寄出驗證電郵，請稍後再試");
   }
+  return { ok: true };
+});
+
+// v1.255.0：輸入電郵驗證碼完成驗證
+exports.verifyEmailCode = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入");
+  const code = String((request.data && request.data.code) || "").trim();
+  if (!/^[0-9]{6}$/.test(code)) throw new HttpsError("invalid-argument", "請輸入 6 位數字驗證碼");
+  const codeRef = db.doc(`emailVerifyCodes/${uid}`);
+  const c = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(codeRef);
+    if (!snap.exists) throw new HttpsError("failed-precondition", "驗證碼已失效，請重新寄出");
+    const d = snap.data();
+    if (Date.now() > d.expiresAt || (d.attempts || 0) >= 5) {
+      tx.delete(codeRef);
+      throw new HttpsError("failed-precondition", "驗證碼已失效，請重新寄出");
+    }
+    if (d.codeHash !== schoolCodeHash(uid, code)) {
+      tx.update(codeRef, { attempts: (d.attempts || 0) + 1 });
+      return null;
+    }
+    tx.delete(codeRef);
+    return d;
+  });
+  if (!c) throw new HttpsError("invalid-argument", "驗證碼不正確，請再試一次");
+  const userRef = db.doc(`users/${uid}`);
+  const userSnap = await userRef.get();
+  if (!userSnap.exists) throw new HttpsError("not-found", "找不到這個帳戶");
+  const cur = String(userSnap.data().contactEmail || "").trim().toLowerCase();
+  if (cur !== String(c.email || "").trim().toLowerCase()) {
+    throw new HttpsError("failed-precondition", "電郵地址已更改，請重新寄出驗證碼");
+  }
+  await userRef.update({ emailVerified: true });
   return { ok: true };
 });
 
@@ -1797,7 +1847,7 @@ exports.applyTutorRole = onCall(async (request) => {
   const school = str(data.school, 60);
   const major = str(data.major, 60);
   const instagram = str(data.instagram, 31).replace(/^@/, "");
-  if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) {
+  if (instagram && !/^[A-Za-z0-9._]{3,30}$/.test(instagram)) {
     throw new HttpsError("invalid-argument", "Instagram ID 格式不正確");
   }
   const HK_DISTRICTS = ["中西區", "灣仔區", "東區", "南區", "油尖旺區", "深水埗區", "九龍城區", "黃大仙區", "觀塘區",
@@ -1867,7 +1917,27 @@ exports.applyTutorRole = onCall(async (request) => {
 // approveTutorApplication —— 管理員後台撳「批准」時呼叫。一個 transaction
 // 內同時：(1) 將申請標記做 approved，(2) 建立 tutors/{uid} 公開資料，
 // (3) 將 users/{uid}.role 改做 'tutor'。
-exports.approveTutorApplication = onCall(async (request) => {
+// v1.256.0：導師申請結果電郵通知（失敗唔影響審批本身）
+async function notifyTutorApplicationResult(targetUid, approved, reason) {
+  try {
+    const userSnap = await db.doc(`users/${targetUid}`).get();
+    if (!userSnap.exists) return;
+    const u = userSnap.data();
+    const toEmail = typeof u.contactEmail === "string" ? u.contactEmail.trim() : "";
+    if (!toEmail || u.emailVerified !== true) return;
+    const message = approved
+      ? "恭喜！你的導師申請已獲批准。你現在可以登入 ConcenMate，上載教材及完善導師檔案："
+      : `很抱歉，你的導師申請未獲批准。${reason ? `原因：${reason}。` : ""}你可以登入 ConcenMate 修改資料後重新申請：`;
+    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, toEmail, u.username, getSiteBaseUrl(), {
+      email_subject: approved ? "ConcenMate 導師申請已獲批准" : "ConcenMate 導師申請結果",
+      email_message: message,
+    });
+  } catch (e) {
+    console.error("寄導師申請結果電郵失敗:", e);
+  }
+}
+
+exports.approveTutorApplication = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async (request) => {
   const adminUid = request.auth && request.auth.uid;
   await assertIsAdmin(adminUid);
 
@@ -1916,12 +1986,13 @@ exports.approveTutorApplication = onCall(async (request) => {
     tx.update(userRef, { role: "tutor" });
   });
 
+  await notifyTutorApplicationResult(targetUid, true, "");
   return { ok: true };
 });
 
 // rejectTutorApplication —— 管理員後台撳「駁回」時呼叫，可以附上駁回原因
 // （會喺前端畀申請人睇到），唔會建立 tutors 文件、亦唔會改 role。
-exports.rejectTutorApplication = onCall(async (request) => {
+exports.rejectTutorApplication = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async (request) => {
   const adminUid = request.auth && request.auth.uid;
   await assertIsAdmin(adminUid);
 
@@ -1951,6 +2022,7 @@ exports.rejectTutorApplication = onCall(async (request) => {
     });
   });
 
+  await notifyTutorApplicationResult(targetUid, false, rejectionReason);
   return { ok: true };
 });
 
@@ -1976,6 +2048,62 @@ async function bulkUpdateTutorNoteStatus(tutorUid, fromStatus, toStatus) {
 // status='published' 嘅 tutorNotes 批量改做 'delisted'（新客戶睇唔到、
 // 買唔到），但已經購買過嘅學生保留下載權（entitlements 唔受呢度影
 // 響——Phase D 先會有呢個 collection，而家仲未有真正嘅購買紀錄）。
+// v1.255.0：導師自行修改導師檔案（只限已批准導師）
+const TUTOR_HK_DISTRICTS = ["中西區", "灣仔區", "東區", "南區", "油尖旺區", "深水埗區", "九龍城區", "黃大仙區", "觀塘區",
+  "葵青區", "荃灣區", "屯門區", "元朗區", "北區", "大埔區", "沙田區", "西貢區", "離島區"];
+exports.updateTutorProfile = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入");
+  await checkRateLimit(`updateTutorProfile_${uid}`, 20, 60 * 60 * 1000);
+  const data = request.data || {};
+  const tutorRef = db.doc(`tutors/${uid}`);
+  const appRef = db.doc(`tutorApplications/${uid}`);
+  const tutorSnap = await tutorRef.get();
+  if (!tutorSnap.exists || tutorSnap.data().status !== "active") {
+    throw new HttpsError("permission-denied", "只限已批准的導師修改導師檔案");
+  }
+  const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  const displayName = str(data.displayName, 30);
+  if (!displayName) throw new HttpsError("invalid-argument", "請填寫導師稱呼");
+  const bio = str(data.bio, 300);
+  const subjects = Array.isArray(data.subjects)
+    ? [...new Set(data.subjects.filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 3)
+    : [];
+  if (subjects.length === 0) throw new HttpsError("invalid-argument", "請至少選擇一個任教學科");
+  const districts = Array.isArray(data.districts) ? [...new Set(data.districts.filter((d) => TUTOR_HK_DISTRICTS.includes(d)))] : [];
+  const teachOnline = data.teachOnline === true;
+  if (districts.length === 0 && !teachOnline) throw new HttpsError("invalid-argument", "請至少選擇一個任教區域");
+  const instagram = str(data.instagram, 31).replace(/^@/, "");
+  if (!/^[A-Za-z0-9._]{3,30}$/.test(instagram)) throw new HttpsError("invalid-argument", "Instagram ID 格式不正確");
+
+  const appSnap = await appRef.get();
+  const oldIg = appSnap.exists ? String(appSnap.data().instagram || "") : "";
+  const igChanged = instagram.toLowerCase() !== oldIg.toLowerCase();
+  const batch = db.batch();
+  batch.update(tutorRef, { displayName, bio, subjectsIntended: subjects, districts, teachOnline, updatedAt: Date.now() });
+  if (appSnap.exists) {
+    const appUpd = { instagram };
+    if (igChanged) { appUpd.instagramVerified = false; appUpd.instagramChangedAt = Date.now(); }
+    batch.update(appRef, appUpd);
+  }
+  await batch.commit();
+  return { ok: true, instagramChanged: igChanged };
+});
+
+// v1.255.0：管理員標記導師 Instagram 已核實／取消核實
+exports.setTutorInstagramVerified = onCall(async (request) => {
+  const adminUid = request.auth && request.auth.uid;
+  await assertIsAdmin(adminUid);
+  const targetUid = request.data && request.data.targetUid;
+  if (!targetUid || typeof targetUid !== "string") throw new HttpsError("invalid-argument", "缺少 targetUid");
+  const appRef = db.doc(`tutorApplications/${targetUid}`);
+  const snap = await appRef.get();
+  if (!snap.exists) throw new HttpsError("not-found", "找不到這個導師申請");
+  const verified = request.data.verified !== false;
+  await appRef.update({ instagramVerified: verified, instagramVerifiedAt: verified ? Date.now() : null });
+  return { ok: true };
+});
+
 exports.suspendTutor = onCall(async (request) => {
   const adminUid = request.auth && request.auth.uid;
   await assertIsAdmin(adminUid);
@@ -4164,6 +4292,7 @@ exports.deleteMyAccount = onCall({ timeoutSeconds: 300, memory: "512MiB", secret
   await safe("其他", async () => {
     if (u.schoolEmail) await db.doc(`schoolEmailIndex/${hashEmail(u.schoolEmail)}`).delete().catch(() => {});
     await db.doc(`schoolEmailCodes/${uid}`).delete().catch(() => {});
+    await db.doc(`emailVerifyCodes/${uid}`).delete().catch(() => {});
     if (u.loginId) await db.doc(`usernames/${String(u.loginId).toLowerCase()}`).delete().catch(() => {});
     await db.doc(`presence/${uid}`).delete().catch(() => {});
     await db.doc(`streamWatch/${uid}`).delete().catch(() => {});

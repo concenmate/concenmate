@@ -69,7 +69,7 @@
       else if (tab === 'level') renderAdminLevelTab();
       else if (tab === 'reports') renderAdminReportsTab();
       else if (tab === 'icons') renderAdminNavIconsTab();
-      else if (tab === 'tutors') renderAdminTutorsTab();
+      else if (tab === 'tutors' || tab === 'tutorlist') renderAdminTutorsTab();
       else if (tab === 'landing') renderAdminLandingTab();
       else if (tab === 'scoring') renderAdminScoringTab();
       else if (tab === 'roomsettings') renderAdminRoomSettingsTab(); // 已包括計分規則
@@ -1599,6 +1599,28 @@
       }
     };
 
+    // v1.255.0：Instagram 核實狀態＋按鈕、用戶編號（可複製）
+    function adminIgLineHtml(uid, a) {
+      if (!a || !a.instagram) return '—';
+      const verified = a.instagramVerified === true;
+      return `<a href="https://www.instagram.com/${encodeURIComponent(a.instagram)}/" target="_blank" rel="noopener">@${escapeHtml(a.instagram)}</a>
+        <span style="font-size:12px; margin-left:6px; padding:1px 8px; border-radius:99px; ${verified ? 'background:var(--brand-100); color:var(--brand-700);' : 'background:#FBEAEA; color:#8a2f2f;'}">${verified ? window.t('tutorProf.igVerified', '已核實') : window.t('tutorProf.igPending', '待核實')}</span>
+        <button class="btn btn-outline" style="font-size:12px; padding:2px 8px; margin-left:6px;" onclick="window.adminSetTutorIgVerified('${uid}', ${verified ? 'false' : 'true'})">${verified ? window.t('adminTutor.igUnverify', '取消核實') : window.t('adminTutor.igVerify', '標記已核實')}</button>`;
+    }
+    function adminUidLineHtml(uid) {
+      return `<p style="font-size:12px; color:#999; margin-bottom:3px;">${window.t('adminTutor.uidLabel', '用戶編號：')}<span style="font-family:monospace;">${escapeHtml(uid)}</span>
+        <button class="btn btn-outline" style="font-size:11px; padding:1px 7px; margin-left:4px;" onclick="navigator.clipboard && navigator.clipboard.writeText('${uid}').then(() => window.showToast(window.t('adminTutor.uidCopied', '已複製用戶編號'), ''))">${window.t('adminTutor.copy', '複製')}</button></p>`;
+    }
+    window.adminSetTutorIgVerified = async function(uid, verified) {
+      try {
+        await window.callCloudFunction('setTutorInstagramVerified', { targetUid: uid, verified });
+        logAdminAction(verified ? '標記導師 Instagram 已核實' : '取消導師 Instagram 核實', { uid });
+        window.showToast(verified ? window.t('adminTutor.igVerifiedToast', '已標記 Instagram 已核實') : window.t('adminTutor.igUnverifiedToast', '已取消 Instagram 核實'), '');
+      } catch (err) {
+        window.showToast(window.friendlyErrorText ? window.friendlyErrorText(err) : (err.message || err), '❌');
+      }
+    };
+
     function buildAdminTutorAppCardHtml(docSnap) {
       const a = docSnap.data();
       const uid = docSnap.id;
@@ -1619,13 +1641,13 @@
           ${a.school || a.instagram ? `
           <p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppGender', '性別：')}</b>${escapeHtml(a.gender === 'male' ? window.t('reg.genderMale', '男') : (a.gender === 'female' ? window.t('reg.genderFemale', '女') : '—'))}</p>
           <p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppEdu', '學歷：')}</b>${escapeHtml(a.school || '—')}（${escapeHtml(a.major || '—')}，${escapeHtml(a.eduStatus === 'graduated' ? window.t('reg.eduGraduated', '已畢業') : window.t('reg.eduStudying', '就讀中'))}）</p>
-          <p style="font-size:13px; margin-bottom:3px;"><b>Instagram：</b>${a.instagram ? `<a href="https://www.instagram.com/${encodeURIComponent(a.instagram)}/" target="_blank" rel="noopener">@${escapeHtml(a.instagram)}</a>` : '—'}</p>
+          <p style="font-size:13px; margin-bottom:3px;"><b>Instagram：</b>${adminIgLineHtml(uid, a)}</p>
           <p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppDistricts', '任教區域：')}</b>${escapeHtml((a.districts || []).map(d => window.translateDistrictName ? window.translateDistrictName(d) : d).join('、') || '—')}</p>
           <p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppOnline', '網課：')}</b>${a.teachOnline ? window.t('reg.onlineYes', '會') : window.t('reg.onlineNo', '不會')}</p>
           ` : `<p style="font-size:13px; color:#666; margin-bottom:3px;">${escapeHtml(a.bio || window.t('admin.s317', '（未填寫自我介紹）'))}</p>`}
           <p style="font-size:13px; margin-bottom:3px;">${subjectsHtml || window.t('admin.s318', '（未填寫科目）')}</p>
           <p style="font-size:13px; color:#888; margin-bottom:3px;"><b>${window.t('admin.s323', '聯絡方式：')}</b>${escapeHtml(a.contactInfo || '—')}</p>
-          <p style="font-size:12px; color:#aaa; margin-bottom:3px;">${escapeHtml(uid)}</p>
+          ${adminUidLineHtml(uid)}
           ${status === 'rejected' && a.rejectionReason ? `<p style="font-size:13px; color:#8a2f2f; background:#FBEAEA; border-radius:6px; padding:6px 8px; margin-bottom:3px;">${window.t('admin.s319', '駁回原因：')}${escapeHtml(a.rejectionReason)}</p>` : ''}
           ${status === 'pending' ? `
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
@@ -1650,11 +1672,14 @@
         <div class="admin-card">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
             <span style="font-weight:700; color:${statusColor}; font-size:13px;">${statusLabel}</span>
-            <span style="font-size:12px; color:#aaa;">${escapeHtml(uid)}</span>
           </div>
-          <p style="font-size:13px; margin-bottom:3px;"><b>${escapeHtml(t.displayName || '—')}</b></p>
-          <p style="font-size:13px; color:#666; margin-bottom:3px;">${escapeHtml(t.bio || '')}</p>
+          <p style="font-size:13px; margin-bottom:3px;"><b>${escapeHtml(t.displayName || '—')}</b>${t.gender ? '（' + escapeHtml(t.gender === 'male' ? window.t('reg.genderMale', '男') : window.t('reg.genderFemale', '女')) + '）' : ''}</p>
+          ${t.school ? `<p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppEdu', '學歷：')}</b>${escapeHtml(t.school)}（${escapeHtml(t.major || '—')}，${escapeHtml(t.eduStatus === 'graduated' ? window.t('reg.eduGraduated', '已畢業') : window.t('reg.eduStudying', '就讀中'))}）</p>` : ''}
+          ${t.bio ? `<p style="font-size:13px; color:#666; margin-bottom:3px;">${escapeHtml(t.bio)}</p>` : ''}
           <p style="font-size:13px; margin-bottom:3px;">${subjectsHtml}</p>
+          ${(() => { const ad = adminTutorApps.find(d => d.id === uid); const a = ad ? ad.data() : null; return a && a.instagram ? `<p style="font-size:13px; margin-bottom:3px;"><b>Instagram：</b>${adminIgLineHtml(uid, a)}</p>` : ''; })()}
+          ${t.school ? `<p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppDistricts', '任教區域：')}</b>${escapeHtml((t.districts || []).map(d => window.translateDistrictName ? window.translateDistrictName(d) : d).join('、') || '—')}　<b>${window.t('admin.tutorAppOnline', '網課：')}</b>${t.teachOnline ? window.t('reg.onlineYes', '會') : window.t('reg.onlineNo', '不會')}</p>` : ''}
+          ${adminUidLineHtml(uid)}
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
             ${status === 'active'
               ? `<button class="btn btn-red" style="font-size:13px; padding:4px 9px;" onclick="window.adminSuspendTutor('${uid}')">${window.t('admin.s325', '停權')}</button>`
@@ -1664,8 +1689,10 @@
       `;
     }
 
+    // v1.254.0：「導師申請」同「導師名單」分開兩個分頁（同屬「導師管理」類別）
     function renderAdminTutorsListUI() {
       const container = document.getElementById('admin-tab-tutors');
+      const listContainer = document.getElementById('admin-tab-tutorlist');
       if (!container) return;
 
       const pendingApps = adminTutorApps.filter(d => (d.data().status || 'pending') === 'pending');
@@ -1681,11 +1708,13 @@
 
       const historyHtml = otherApps.length ? otherApps.map(buildAdminTutorAppCardHtml).join('') : '';
 
+      if (listContainer) listContainer.innerHTML = `
+        <h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:4px 0 8px;">${window.t('admin.s330', '導師名單')}（${adminTutorsList.length}）</h4>
+        ${tutorsHtml}
+      `;
       container.innerHTML = `
         <h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:4px 0 8px;">${window.t('admin.s329', '待審批申請')}</h4>
         ${pendingHtml}
-        <h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:18px 0 8px;">${window.t('admin.s330', '導師名單')}</h4>
-        ${tutorsHtml}
         ${historyHtml ? `<h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:18px 0 8px;">${window.t('admin.s328', '申請歷史（已批准／已駁回）')}</h4>${historyHtml}` : ''}
       `;
     }
@@ -1694,6 +1723,8 @@
       const container = document.getElementById('admin-tab-tutors');
       if (!container || !window.db || !window.fs) return;
       container.innerHTML = ('<p style="text-align:center; color:#999; padding:20px;">' + window.t('admin.s331', '載入中導師申請...') + '</p>');
+      const listEl = document.getElementById('admin-tab-tutorlist');
+      if (listEl) listEl.innerHTML = ('<p style="text-align:center; color:#999; padding:20px;">' + window.t('admin.s331', '載入中導師申請...') + '</p>');
 
       if (adminTutorAppsUnsubscribe) adminTutorAppsUnsubscribe();
       if (adminTutorsListUnsubscribe) adminTutorsListUnsubscribe();

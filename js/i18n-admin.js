@@ -789,5 +789,13 @@
     'admin.tutorAppEdu': { 'zh-Hant': '學歷：', 'en': 'Education: ', 'yue': '學歷：' },
     'admin.tutorAppDistricts': { 'zh-Hant': '任教區域：', 'en': 'Districts: ', 'yue': '任教區域：' },
     'admin.tutorAppOnline': { 'zh-Hant': '網課：', 'en': 'Online lessons: ', 'yue': '網課：' },
+    'adminTutor.group': { 'zh-Hant': '導師管理', 'en': 'Tutors', 'yue': '導師管理' },
+    'adminTutor.igVerify': { 'zh-Hant': '標記已核實', 'en': 'Mark verified', 'yue': '標記已核實' },
+    'adminTutor.igUnverify': { 'zh-Hant': '取消核實', 'en': 'Unverify', 'yue': '取消核實' },
+    'adminTutor.uidLabel': { 'zh-Hant': '用戶編號：', 'en': 'User ID: ', 'yue': '用戶編號：' },
+    'adminTutor.uidCopied': { 'zh-Hant': '已複製用戶編號', 'en': 'User ID copied', 'yue': '已經複製用戶編號' },
+    'adminTutor.copy': { 'zh-Hant': '複製', 'en': 'Copy', 'yue': '複製' },
+    'adminTutor.igVerifiedToast': { 'zh-Hant': '已標記 Instagram 已核實', 'en': 'Instagram marked as verified', 'yue': '已經標記 Instagram 已核實' },
+    'adminTutor.igUnverifiedToast': { 'zh-Hant': '已取消 Instagram 核實', 'en': 'Instagram verification removed', 'yue': '已經取消 Instagram 核實' },
   });
 })();

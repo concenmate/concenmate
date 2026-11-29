@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.253.4"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.256.1"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -2131,6 +2131,7 @@
         <!-- 導師帳戶專用：淨係批核通過（role==='tutor'）先會顯示，見
              applyRoleBasedSidebar()。 -->
         <button class="nav-btn" id="nav-btn-tutor-materials" type="button" onclick="switchTab('tutor-materials', this)" style="display:none;"><span class="nav-icon" id="nav-icon-tutorMaterials"></span> <span class="nav-text" data-i18n="nav.tutorMaterials">管理教材</span></button>
+        <button class="nav-btn" id="nav-btn-tutor-profile" type="button" onclick="switchTab('tutor-profile', this)" style="display:none;"><span class="nav-icon" id="nav-icon-tutorProfile"></span> <span class="nav-text" data-i18n="nav.tutorProfile">導師檔案</span></button>
       </div>
     </aside>
 
@@ -2152,16 +2153,19 @@
       <div id="verify-email-screen" class="auth-wall-container" style="display:none;">
         <div style="margin-bottom:12px; display:flex; justify-content:center; color:var(--brand-500);"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
         <h2 data-i18n="html.s6" style="font-size:22px; font-weight:bold; color:var(--brand-800);">請先驗證你的電郵地址</h2>
+        <!-- v1.255.0：改為輸入 6 位數字驗證碼 -->
         <p style="font-size:14px; color:#666; margin-top:6px; line-height:1.5;">
-          <span data-i18n="html.s7">我們已經寄了一封驗證電郵去</span> <strong id="verify-gate-email">-</strong><br>
-          <span data-i18n="html.s8">請點擊郵件內的連結完成驗證，方可開始使用 ConcenMate 書伴。</span>
+          <span data-i18n="verify.emailCodeSentTo">我們已將 6 位數字驗證碼寄到</span> <strong id="verify-gate-email">-</strong>
         </p>
-        <div style="display:flex; justify-content:center; gap:12px; margin-top:20px; flex-wrap:wrap;">
-          <button data-i18n="profile.resendVerifyBtn" class="btn btn-primary" id="verify-gate-resend-btn" type="button" onclick="resendVerificationEmail()">重新發送驗證電郵</button>
-          <button data-i18n="html.s9" class="btn btn-outline" type="button" onclick="recheckEmailVerification()">已經驗證了，重新整理</button>
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:16px; flex-wrap:wrap;">
+          <input type="text" id="verify-gate-code" class="input-field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="max-width:170px; text-align:center; font-size:22px; letter-spacing:6px;" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6); if(this.value.length===6 && window.submitEmailVerifyCode) window.submitEmailVerifyCode();">
+          <button data-i18n="verify.confirmCodeBtn" class="btn btn-primary" id="verify-gate-confirm-btn" type="button" onclick="submitEmailVerifyCode()">確認</button>
+        </div>
+        <div style="display:flex; justify-content:center; gap:12px; margin-top:16px; flex-wrap:wrap;">
+          <button data-i18n="verify.resendEmailCodeBtn" class="btn btn-outline" id="verify-gate-resend-btn" type="button" onclick="resendVerificationEmail()">重新寄出驗證碼</button>
           <button data-i18n="html.s10" class="btn btn-outline" type="button" onclick="logoutWithFirebase()">登出</button>
         </div>
-        <p data-i18n="html.s11" style="font-size:13px; color:#999; margin-top:16px;">收不到郵件？請檢查垃圾郵件夾，或按「重新發送」。</p>
+        <p data-i18n="verify.emailCodeHint" style="font-size:13px; color:#999; margin-top:16px;">驗證碼 10 分鐘內有效。收不到？請檢查垃圾郵件夾，或按「重新寄出驗證碼」。</p>
       </div>
 
       <!-- v1.251.0：註冊第 4 步——中學生必須以學校電郵驗證碼完成驗證（內容由 renderSchoolVerifyGate 產生） -->
@@ -2232,6 +2236,9 @@
               <button type="button" class="btn home-hero-cta student-only-nav" onclick="switchTab('room')" data-i18n="home.startStudyBtn">開始溫習</button>
             </div>
           </div>
+
+          <!-- v1.256.0：導師主頁總覽（審批狀態、教材、待辦事項），由 tutor-panel.js 的 renderTutorHomeOverview() 產生 -->
+          <div class="card" id="tutor-home-overview" style="display:none; margin-top:14px;"></div>
 
           <!-- 自訂我的水獺彈出視窗：撳主頁「🦦 我的水獺」卡右上角嗰粒 ✏️
                就會開，入面可以（1）改名——新名要通過長度限制同基本粗口
@@ -3005,6 +3012,15 @@
         <!-- 🎓 導師專用：管理教材（科目／課題／PDF 筆記）。內容全部由
              tutor-panel.js 嘅 renderTutorMaterialsTab() 動態產生，呢度
              淨係擺幾個掛勾用嘅容器。 -->
+        <!-- v1.255.0：導師檔案（導師自行修改公開資料），內容由 tutor-panel.js 的 renderTutorProfileTab() 產生 -->
+        <section id="tab-tutor-profile" class="tab-content">
+          <div class="card" style="background: linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C;">
+            <h2 data-i18n="nav.tutorProfile" style="font-size:18px; font-weight:bold;">導師檔案</h2>
+            <p data-i18n="tutorProf.headerHint" style="font-size:13px; color:#3F5585; margin-top:4px;">學生會在導師名錄看到這些資料</p>
+          </div>
+          <div class="card" id="tutor-profile-panel"></div>
+        </section>
+
         <section id="tab-tutor-materials" class="tab-content">
           <div class="card" style="background: linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C;">
             <h2 data-i18n="nav.tutorMaterials" style="font-size:18px; font-weight:bold;">管理教材</h2>
@@ -3334,14 +3350,17 @@
         <section id="tab-tutor-view" class="tab-content">
 
           <div style="margin-bottom:10px;">
-            <button class="btn btn-outline" type="button" style="width:100%; justify-content:center; font-size:13px;" onclick="switchTab('vip')" data-i18n="tutorview.backButton">← 返回教材中心</button>
+            <button class="btn btn-outline" id="tutorview-back-btn" type="button" style="width:100%; justify-content:center; font-size:13px;" onclick="switchTab('vip')" data-i18n="tutorview.backButton">← 返回教材中心</button>
           </div>
+          <!-- v1.256.0：導師預覽自己的公開頁時顯示 -->
+          <div id="tutorview-preview-note" style="display:none; background:var(--brand-100); color:var(--brand-800); border-radius:10px; padding:8px 12px; font-size:13px; margin-bottom:10px; text-align:center;" data-i18n="tutorview.previewNote">這是學生看到的導師頁面預覽</div>
 
           <div class="card" style="text-align:center;">
             <div class="avatar-circle" style="margin:0 auto 10px; width:64px; height:64px; font-size:26px; background:var(--brand-500); border-color:var(--brand-200);" id="tutorview-avatar"></div>
             <h3 style="font-size:18px; font-weight:bold; color:var(--brand-800);" id="tutorview-name" data-i18n="tutorview.defaultName">導師</h3>
             <p style="font-size:13px; color:#888; margin-top:4px; white-space:pre-line;" id="tutorview-bio"></p>
             <div id="tutorview-subjects" style="display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin-top:8px;"></div>
+            <div id="tutorview-meta" style="font-size:13px; color:#555; margin-top:8px; line-height:1.7;"></div>
             <div style="margin-top:10px; font-size:13px; color:#555; cursor:pointer;" onclick="openFollowListModal(window.getCurrentTutorViewUid && window.getCurrentTutorViewUid(), 'followers')">
               <strong id="tutorview-follower-count" style="font-size:15px; color:var(--brand-800);">0</strong> <span data-i18n="tutorview.followers">粉絲</span>
             </div>
@@ -4594,7 +4613,8 @@
     diary: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
     verification: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
     roomLock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-    tutorMaterials: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'
+    tutorMaterials: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    tutorProfile: '<path d="M11.5 15H7a4 4 0 0 0-4 4v2"/><path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><circle cx="10" cy="7" r="4"/>'
   };
   // v1.230.0：介面細圖示（取代 emoji）
   window.CM_UI_SVGS = {
@@ -4789,6 +4809,14 @@
       { art: big('store'), t: ['onboard.s3t', '溫習時數扭蛋收集貼圖'], d: ['onboard.s3d', '每溫習一分鐘都會累積積分，可以在「時數扭蛋機」扭蛋，收集 Ottie 的可愛貼圖。'] },
       { art: big('social'), t: ['onboard.s4t', '認識你的書伴'], d: ['onboard.s4d', '在「書伴廣場」加好友、互相鼓勵，並在「溫習日記」記錄每天的努力。'] }
     ];
+    // v1.255.0：導師帳戶改為顯示導師專用導覽
+    var TUTOR_SLIDES = [
+      { art: '<img src="assets/images/ottie-wave.png" alt="">', t: ['onboardT.s1t', '歡迎加入書伴導師'], d: ['onboardT.s1d', '申請批准後，學生便可在「導師名錄」找到你，查看你的導師檔案及教材。'] },
+      { art: big('tutorMaterials'), t: ['onboardT.s2t', '管理教材'], d: ['onboardT.s2d', '在「管理教材」按科目及課題上載 PDF 筆記，並選擇學生可預覽的頁數。'] },
+      { art: big('tutorProfile'), t: ['onboardT.s3t', '完善導師檔案'], d: ['onboardT.s3d', '在「導師檔案」更新自我介紹、任教學科及區域，讓學生更了解你。'] }
+    ];
+    var isTutorUser = function () { var u = window.currentUser; return !!(u && (u.accountType === 'tutor' || u.role === 'tutor')); };
+    var slides = function () { return isTutorUser() ? TUTOR_SLIDES : SLIDES; };
     var idx = 0;
     function key() { return 'cm_onboarded_' + (window.currentUser && window.currentUser.uid); }
     function done() {
@@ -4798,21 +4826,22 @@
     function render() {
       var el = document.getElementById('cm-onboard');
       if (!el) { el = document.createElement('div'); el.id = 'cm-onboard'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
-      var s = SLIDES[idx], last = idx === SLIDES.length - 1;
+      var SL = slides();
+      var s = SL[idx], last = idx === SL.length - 1;
       el.innerHTML = '<div class="ob-card">'
         + '<div class="ob-art">' + s.art + '</div>'
         + '<div class="ob-title">' + esc(tr(s.t[0], s.t[1])) + '</div>'
         + '<div class="ob-text">' + esc(tr(s.d[0], s.d[1])) + '</div>'
-        + '<div class="ob-dots">' + SLIDES.map(function (_, i) { return '<span class="' + (i === idx ? 'on' : '') + '"></span>'; }).join('') + '</div>'
+        + '<div class="ob-dots">' + SL.map(function (_, i) { return '<span class="' + (i === idx ? 'on' : '') + '"></span>'; }).join('') + '</div>'
         + '<div class="ob-actions">'
         + '<button type="button" class="ob-skip" id="ob-skip">' + esc(last ? tr('onboard.later', '稍後再看') : tr('onboard.skip', '略過')) + '</button>'
-        + '<button type="button" class="btn btn-primary" id="ob-next" style="padding:10px 22px;">' + esc(last ? tr('onboard.start', '開始溫習') : tr('onboard.next', '下一步')) + '</button>'
+        + '<button type="button" class="btn btn-primary" id="ob-next" style="padding:10px 22px;">' + esc(last ? (isTutorUser() ? tr('onboardT.start', '開始使用') : tr('onboard.start', '開始溫習')) : tr('onboard.next', '下一步')) + '</button>'
         + '</div></div>';
       document.getElementById('ob-skip').onclick = done;
       document.getElementById('ob-next').onclick = function () {
         if (!last) { idx++; render(); return; }
         done();
-        if (typeof window.switchTab === 'function') window.switchTab('room');
+        if (typeof window.switchTab === 'function') window.switchTab(isTutorUser() ? 'tutor-materials' : 'room');
       };
       el.classList.add('show');
     }
@@ -4820,8 +4849,10 @@
     window.maybeShowOnboarding = function () {
       var u = window.currentUser;
       if (!u || !u.uid) return;
-      if (u.accountType === 'tutor' || u.role === 'tutor') return;
-      if (navigator.webdriver) return; // 自動測試（Playwright）唔顯示，以免遮住按鈕
+      if (navigator.webdriver) return;
+      // 仍在驗證電郵／學校電郵畫面時先唔顯示，驗證完成後再檢查
+      var gateOn = ['verify-email-screen', 'school-verify-screen'].some(function (id) { var g = document.getElementById(id); return g && g.style.display !== 'none' && g.style.display !== ''; });
+      if (gateOn) { clearTimeout(window._obRetry); window._obRetry = setTimeout(window.maybeShowOnboarding, 3000); return; } // 自動測試（Playwright）唔顯示，以免遮住按鈕
       try { if (localStorage.getItem(key())) return; } catch (e) { return; }
       var created = u.createdAt ? Date.parse(u.createdAt) : 0;
       var isNew = (created && Date.now() - created < 14 * 86400000) || !(parseFloat(u.hours) > 0.05);
@@ -4864,14 +4895,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.253.4"></script>
+  <script src="js/i18n.js?v=1.256.1"></script>
 
-  <script src="js/app-features.js?v=1.253.4"></script>
+  <script src="js/app-features.js?v=1.256.1"></script>
 
-  <script type="module" src="js/app-core.js?v=1.253.4"></script>
+  <script type="module" src="js/app-core.js?v=1.256.1"></script>
 
-  <script src="js/room-video.js?v=1.253.4"></script>
-  <script src="js/stream.js?v=1.253.4"></script>
+  <script src="js/room-video.js?v=1.256.1"></script>
+  <script src="js/stream.js?v=1.256.1"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5052,10 +5083,17 @@
         <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
           <button data-i18n="html.s32" class="btn btn-outline admin-tab-btn" data-tab="users" onclick="switchAdminTab('users')">用戶管理</button>
           <button class="btn btn-outline admin-tab-btn" data-tab="reports" onclick="switchAdminTab('reports')"><span data-i18n="html.s33">舉報處理</span> <span id="admin-reports-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
-          <button class="btn btn-outline admin-tab-btn" data-tab="tutors" onclick="switchAdminTab('tutors')"><span data-i18n="html.s34">導師申請</span> <span id="admin-tutors-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
           <button class="btn btn-outline admin-tab-btn" data-tab="schooldomains" onclick="switchAdminTab('schooldomains')"><span data-i18n="html.s35">學校電郵審批</span> <span id="admin-schooldomains-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
           <button data-i18n="html.s36" class="btn btn-outline admin-tab-btn" data-tab="rooms" onclick="switchAdminTab('rooms')">溫習室監察</button>
           <button data-i18n="html.s37" class="btn btn-outline admin-tab-btn" data-tab="qa" onclick="switchAdminTab('qa')">疑難解答區管理</button>
+        </div>
+        </div>
+        <!-- v1.254.0：導師管理（由日常營運分拆出嚟） -->
+        <div id="admin-tab-group-tutors">
+        <p data-i18n="adminTutor.group" class="admin-tab-group-label" style="font-size:12px; font-weight:bold; color:#999; margin:0 0 6px;">導師管理</p>
+        <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+          <button class="btn btn-outline admin-tab-btn" data-tab="tutors" onclick="switchAdminTab('tutors')"><span data-i18n="html.s34">導師申請</span> <span id="admin-tutors-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
+          <button data-i18n="admin.s330" class="btn btn-outline admin-tab-btn" data-tab="tutorlist" onclick="switchAdminTab('tutorlist')">導師名單</button>
         </div>
         </div>
         <div id="admin-tab-group-settings">
@@ -5111,6 +5149,7 @@
       <div id="admin-tab-reports" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-icons" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-tutors" class="admin-tab-panel" style="display:none;"></div>
+      <div id="admin-tab-tutorlist" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-landing" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-scoring" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-roomsettings" class="admin-tab-panel" style="display:none;"></div>
@@ -5142,7 +5181,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.253.4"></script>
+  <script src="js/site-config.js?v=1.256.1"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5169,7 +5208,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.253.4"></script>
+  <script src="js/tutor-panel.js?v=1.256.1"></script>
 
 </body>
 </html>
