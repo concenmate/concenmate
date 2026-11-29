@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.250.0"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.253.2"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -1561,6 +1561,9 @@
     .landing-btn { border: none; border-radius: 12px; padding: 15px 28px; font-size: 17px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; text-decoration: none; }
     .landing-btn-primary { background: var(--brand-500); color: #fff; box-shadow: 0 4px 14px rgba(74,104,168,.32); }
     .landing-btn-primary:hover { background: var(--brand-600); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(74,104,168,.4); }
+    /* v1.252.0：導師註冊（深色背景上的外框按鈕） */
+    .landing-btn-ghost { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.75); }
+    .landing-btn-ghost:hover { background: rgba(255,255,255,.12); transform: translateY(-2px); }
 
     .landing-container { max-width: 1160px; margin: 0 auto; padding: 0 40px; }
 
@@ -1896,7 +1899,7 @@
         <div class="landing-nav-actions">
           <button class="btn btn-outline landing-nav-lang-btn" type="button" aria-label="Language / 語言" onclick="typeof window.openModal==='function' && window.openModal('modal-language-switcher')" style="padding:6px 10px;"><svg class="header-lang-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span class="header-lang-text" id="landing-current-lang-label">繁體中文</span></button>
           <button type="button" class="landing-nav-login landing-nav-login-header" data-i18n="landing.navLogin" onclick="typeof window.openModal==='function' && window.openModal('modal-login')">登入</button>
-          <button type="button" class="landing-btn landing-btn-primary" style="padding:11px 22px; font-size:15px;" data-i18n="landing.registerBtn" onclick="typeof window.openModal==='function' && window.openModal('modal-register')">註冊帳號</button>
+          <button type="button" class="landing-btn landing-btn-primary" style="padding:11px 22px; font-size:15px;" data-i18n="landing.registerBtn" onclick="typeof window.openRegister==='function' && window.openRegister('student')">註冊帳號</button>
         </div>
       </div>
     </nav>
@@ -1908,7 +1911,8 @@
           <h1 class="landing-hero-h1"><span data-i18n="landing.heroH1Line1">相遇你的書伴，陪你走過</span><span data-i18n="landing.heroH1Line2">每一段溫習時光</span></h1>
           <p class="landing-hero-sub" data-i18n="landing.heroSub">ConcenMate 書伴是專為學生設計的線上溫習室，讓你尋找志同道合的夥伴，結合專注力計時、溫習社群與成長獎勵機制，陪伴你建立持續而穩定的學習習慣。</p>
           <div class="landing-hero-ctas">
-            <button type="button" class="landing-btn landing-btn-primary" data-i18n="landing.registerBtn" onclick="typeof window.openModal==='function' && window.openModal('modal-register')">註冊帳號</button>
+            <button type="button" class="landing-btn landing-btn-primary" data-i18n="landing.registerBtn" onclick="typeof window.openRegister==='function' && window.openRegister('student')">註冊帳號</button>
+            <button type="button" class="landing-btn landing-btn-ghost" data-i18n="landing.tutorRegisterBtn" onclick="typeof window.openRegister==='function' && window.openRegister('tutor')">導師註冊</button>
           </div>
         </div>
         <div class="landing-hero-art">
@@ -1959,7 +1963,7 @@
       <div class="landing-container">
         <h2 class="landing-cta-h2" data-i18n="landing.ctaH2">由今天開始，讓書伴陪你溫習</h2>
         <p class="landing-cta-sub" data-i18n="landing.ctaSub">免費註冊帳戶，開始你的專注溫習旅程。</p>
-        <button type="button" class="landing-btn landing-btn-primary" style="padding:16px 36px; font-size:18px;" data-i18n="landing.registerBtn" onclick="typeof window.openModal==='function' && window.openModal('modal-register')">註冊帳號</button>
+        <button type="button" class="landing-btn landing-btn-primary" style="padding:16px 36px; font-size:18px;" data-i18n="landing.registerBtn" onclick="typeof window.openRegister==='function' && window.openRegister('student')">註冊帳號</button>
       </div>
     </section>
 
@@ -2130,7 +2134,7 @@
 
         <div style="display:flex; justify-content:center; gap:12px; margin-top:20px; flex-wrap:wrap;">
           <button data-i18n="auth.loginTitle" class="btn btn-primary" style="padding:10px 20px; font-size:16px;" onclick="typeof window.openModal==='function' && window.openModal('modal-login')">會員登入</button>
-          <button data-i18n="html.s5" class="btn btn-amber" style="padding:10px 20px; font-size:16px;" onclick="typeof window.openModal==='function' && window.openModal('modal-register')">新用戶註冊</button>
+          <button data-i18n="html.s5" class="btn btn-amber" style="padding:10px 20px; font-size:16px;" onclick="typeof window.openRegister==='function' && window.openRegister('student')">新用戶註冊</button>
         </div>
       </div>
 
@@ -2148,6 +2152,9 @@
         </div>
         <p data-i18n="html.s11" style="font-size:13px; color:#999; margin-top:16px;">收不到郵件？請檢查垃圾郵件夾，或按「重新發送」。</p>
       </div>
+
+      <!-- v1.251.0：註冊第 4 步——中學生必須以學校電郵驗證碼完成驗證（內容由 renderSchoolVerifyGate 產生） -->
+      <div id="school-verify-screen" class="auth-wall-container" style="display:none;"></div>
 
       <div id="authenticated-app-content">
 
@@ -3427,124 +3434,170 @@
 
   <div class="modal-backdrop" id="modal-register" style="display:none;">
     <div class="modal-box">
-      <h3 style="font-size:18px; font-weight:bold; color:var(--brand-800); text-align:center;" data-i18n="auth.registerTitle">註冊 ConcenMate 會員</h3>
-      <!-- v1.236.0：Google 註冊／登入（只在網站顯示；App 版待上架前加入） -->
-      <div class="cm-web-only" id="reg-google-entry" style="margin-top:12px;">
-        <button type="button" class="btn btn-outline cm-google-btn" onclick="window.signInWithGoogle && window.signInWithGoogle()" style="width:100%; justify-content:center; gap:10px; background:#fff;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span data-i18n="auth.googleRegisterBtn">使用 Google 帳戶註冊</span></button>
-        <div style="display:flex; align-items:center; gap:10px; margin:12px 0 0; color:#9AA3B5; font-size:12px;"><span style="flex:1; height:1px; background:var(--brand-200);"></span><span data-i18n="auth.orUseAccountId">或使用帳號 ID</span><span style="flex:1; height:1px; background:var(--brand-200);"></span></div>
+      <h3 id="reg-title" style="font-size:18px; font-weight:bold; color:var(--brand-800); text-align:center;" data-i18n="auth.registerTitle">註冊 ConcenMate 會員</h3>
+      <!-- v1.251.0：註冊分步驟（1 登入方式 → 2 身份 → 3 基本資料 → 4 學校電郵驗證〔只限中學生，註冊後進行〕） -->
+      <div id="reg-progress" style="margin-top:10px;">
+        <div style="font-size:12px; color:#6B7894; text-align:center;" id="reg-progress-text">第 1 步，共 3 步</div>
+        <div style="height:6px; background:var(--brand-100); border-radius:4px; margin-top:4px; overflow:hidden;"><div id="reg-progress-bar" style="height:100%; width:33%; background:var(--brand-500); border-radius:4px; transition:width .25s;"></div></div>
       </div>
-      <!-- Google 帳戶完成註冊模式：顯示正在使用的 Google 電郵（由 app-core.js 的 openGoogleCompleteRegistration 開啟） -->
       <div id="reg-google-banner" style="display:none; margin-top:12px; padding:10px 12px; border:1px solid var(--brand-200); border-radius:10px; font-size:13px; line-height:1.7; color:var(--brand-800);"></div>
 
-      <!-- 帳號類型：學生／導師 兩邊，一開始註冊就要揀，唔係先開學生
-           帳號再事後申請升級。揀「導師」嗰邊會直接喺呢個表格入面收埋
-           導師申請所需嘅資料（自我介紹、想教嘅科目），註冊成功嗰刻
-           就會即刻連同申請一齊送出，之後帳戶會以「導師身份審批中」
-           嘅狀態運作（審批批准之前，功能同學生帳戶一樣，唔會因為
-           揀咗導師就即刻解鎖導師後台）。見 window.setRegisterAccountType()。 -->
-      <div style="display:flex; gap:8px; margin-top:12px;">
-        <button type="button" id="reg-type-student-btn" class="btn btn-primary" style="flex:1; justify-content:center;" data-i18n="auth.iAmStudentBtn" onclick="setRegisterAccountType('student')">我是學生</button>
-        <button type="button" id="reg-type-tutor-btn" class="btn btn-outline" style="flex:1; justify-content:center;" data-i18n="auth.iAmTutorBtn" onclick="setRegisterAccountType('tutor')">我是導師</button>
-      </div>
-      <p id="reg-type-tutor-hint" style="display:none; font-size:13px; color:#8a6d1f; background:#FFF7E6; border:1px solid #F0D9A0; border-radius:8px; padding:8px 10px; margin-top:8px;" data-i18n="auth.tutorPendingHint">導師帳號需要管理員審批，通過之前可以正常以學生身份使用平台其他功能，審批結果會在「我的帳戶」顯示。</p>
-
-      <form onsubmit="handleRegisterSubmit(event)" style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+      <form onsubmit="handleRegisterSubmit(event)" novalidate style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
         <input type="hidden" id="reg-account-type" value="student">
 
-        <div>
-          <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.nicknameLabel">暱稱（顯示用）*</label>
-          <input type="text" id="reg-username" class="input-field" required maxlength="30" placeholder="例如：Alex Wong" data-i18n-placeholder="profile.usernamePlaceholder">
-        </div>
-
-        <div>
-          <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.regAccountIdLabel">帳號 ID（登入用）*</label>
-          <input type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" inputmode="latin" lang="en" id="reg-account-id" class="input-field" required placeholder="例如：alex_wong2026" pattern="[A-Za-z0-9_]{3,20}" maxlength="20" data-i18n-placeholder="auth.regAccountIdPlaceholder">
-        </div>
-
-        <div class="reg-pw-field">
-          <label style="font-size:13px; font-weight:bold; color:#555;"><span data-i18n="auth.setPasswordLabel">設定密碼 *</span> <span style="font-weight:normal; color:#999; font-size:12px;" data-i18n="auth.atLeast6CharsHint">（至少 6 位）</span></label>
-          <input type="password" id="reg-password" class="input-field" required placeholder="請輸入密碼" data-i18n-placeholder="auth.passwordPlaceholder" oninput="window.checkRegisterPasswordMatch && window.checkRegisterPasswordMatch()">
-        </div>
-
-        <div class="reg-pw-field">
-          <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.confirmPasswordRegLabel">確認密碼 *</label>
-          <input type="password" id="reg-password-confirm" class="input-field" required placeholder="請再次輸入相同的密碼" data-i18n-placeholder="auth.confirmPasswordRegPlaceholder" oninput="window.checkRegisterPasswordMatch && window.checkRegisterPasswordMatch()">
-          <p id="reg-password-mismatch-hint" style="display:none; font-size:13px; color:#c0392b; margin-top:4px;" data-i18n="auth.passwordMismatchHint">兩次輸入的密碼不一致，請重新確認</p>
-        </div>
-
-        <!-- 出生年月：唔記錄「日」，純粹用嚟計返約數年齡顯示，畀學生
-             參考。呢個欄位唔會即時用嚟限制邊個可以用邊種溫習室（因為
-             有學生可能留班／遲入學，中五、中六都可能已經 18 歲），純粹
-             留為日後身份驗證用途。學生／導師帳號都要填，唔跟住
-             #register-student-fields／#register-tutor-fields 嗰兩組
-             顯隱切換。 -->
-        <div>
-          <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.birthDateLabel">出生年月 *</label>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <select id="reg-birth-year" class="input-field" required style="flex:1; min-width:90px;" onchange="window.updateRegBirthAgeDisplay && window.updateRegBirthAgeDisplay()">
-              <option value="" data-i18n="auth.yearOption">年</option>
-            </select>
-            <select id="reg-birth-month" class="input-field" required style="flex:1; min-width:80px;" onchange="window.updateRegBirthAgeDisplay && window.updateRegBirthAgeDisplay()">
-              <option value="" data-i18n="auth.monthOption">月</option>
-            </select>
-            <span id="reg-birth-age-display" style="font-size:13px; color:#999; white-space:nowrap;"></span>
+        <!-- ===== 第 1 步：註冊方式 ===== -->
+        <div id="reg-step-1" class="reg-step" style="display:flex; flex-direction:column; gap:10px;">
+          <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.step1Title">選擇註冊方式</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div class="cm-web-only" id="reg-google-entry" style="flex:1; min-width:180px; display:flex;">
+              <button type="button" class="btn btn-outline cm-google-btn" onclick="window.signInWithGoogle && window.signInWithGoogle('register')" style="width:100%; min-height:52px; justify-content:center; gap:10px; background:#fff;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48" style="flex-shrink:0;"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span data-i18n="auth.googleRegisterBtn" style="white-space:nowrap;">使用 Google 帳戶註冊</span></button>
+            </div>
+            <button type="button" id="reg-method-id-btn" class="btn btn-outline" style="flex:1; min-width:180px; min-height:52px; justify-content:center;" onclick="window.regChooseIdMethod && window.regChooseIdMethod()" data-i18n="reg.methodIdBtn">用帳號 ID 及密碼註冊</button>
+          </div>
+          <div id="reg-id-fields" style="display:none; flex-direction:column; gap:10px;">
+            <div id="reg-account-id-wrap">
+              <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.regAccountIdLabel">帳號 ID（登入用）*</label>
+              <input type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" inputmode="latin" lang="en" id="reg-account-id" class="input-field" placeholder="例如：alex_wong2026" pattern="[A-Za-z0-9_]{3,20}" maxlength="20" data-i18n-placeholder="auth.regAccountIdPlaceholder">
+            </div>
+            <div class="reg-pw-field">
+              <label style="font-size:13px; font-weight:bold; color:#555;"><span data-i18n="auth.setPasswordLabel">設定密碼 *</span> <span style="font-weight:normal; color:#999; font-size:12px;" data-i18n="auth.atLeast6CharsHint">（至少 6 位）</span></label>
+              <input type="password" id="reg-password" class="input-field" placeholder="請輸入密碼" autocomplete="new-password" data-i18n-placeholder="auth.passwordPlaceholder" oninput="window.checkRegisterPasswordMatch && window.checkRegisterPasswordMatch()">
+            </div>
+            <div class="reg-pw-field">
+              <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.confirmPasswordRegLabel">確認密碼 *</label>
+              <input type="password" id="reg-password-confirm" class="input-field" placeholder="請再次輸入相同的密碼" autocomplete="new-password" data-i18n-placeholder="auth.confirmPasswordRegPlaceholder" oninput="window.checkRegisterPasswordMatch && window.checkRegisterPasswordMatch()">
+              <p id="reg-password-mismatch-hint" style="display:none; font-size:13px; color:#c0392b; margin-top:4px;" data-i18n="auth.passwordMismatchHint">兩次輸入的密碼不一致，請重新確認</p>
+            </div>
           </div>
         </div>
 
-        <!-- v1.239.0：學生的年級、是否中學生、學校、喜愛／討厭學科已移到
-             「完成個人資料」視窗（#modal-complete-profile），註冊時毋須填寫 -->
-        <!-- v1.240.0：學生註冊提示——部分功能需要核實學生身份，鼓勵如實填寫年級及學校 -->
-        <div id="reg-student-verify-notice" style="font-size:13px; line-height:1.6; color:#8a6d1f; background:#FFF7E6; border:1px solid #F0D9A0; border-radius:10px; padding:10px 12px;" data-i18n="reg.studentVerifyNotice">請注意：部分功能及活動（例如中學生溫習室）需要核實學生身份才可參與，溫習排行榜亦會按你的年級及學校分類。註冊後請如實填寫年級及學校，資料不正確可能無法使用這些功能。</div>
-        <!-- 導師專用欄位（導師申請資料）：揀「學生」嗰陣會隱藏並取消 required -->
-        <div id="register-tutor-fields" style="display:none;">
+        <!-- ===== 第 2 步：身份 ===== -->
+        <div id="reg-step-2" class="reg-step" style="display:none; flex-direction:column; gap:10px;">
+          <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.step2Title">你是？</div>
+          <button type="button" class="reg-identity-card" data-identity="secondary" onclick="window.regChooseIdentity && window.regChooseIdentity('secondary')" style="text-align:left; padding:12px 14px; border:1.5px solid var(--brand-200); border-radius:12px; background:#fff; cursor:pointer;">
+            <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.idSecondary">中學生</div>
+            <div style="font-size:12px; color:#6B7894; margin-top:2px;" data-i18n="reg.idSecondaryHint">以學校電郵驗證，即可解鎖中學生專屬溫習室及功能</div>
+          </button>
+          <button type="button" class="reg-identity-card" data-identity="other" onclick="window.regChooseIdentity && window.regChooseIdentity('other')" style="text-align:left; padding:12px 14px; border:1.5px solid var(--brand-200); border-radius:12px; background:#fff; cursor:pointer;">
+            <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.idOther">大學生或其他</div>
+            <div class="reg-email-field" style="font-size:12px; color:#6B7894; margin-top:2px;" data-i18n="reg.idOtherHint">以一般電郵驗證即可</div>
+          </button>
+        </div>
+
+        <!-- ===== 第 3 步：基本資料 ===== -->
+        <div id="reg-step-3" class="reg-step" style="display:none; flex-direction:column; gap:10px;">
+          <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.step3Title">基本資料</div>
+          <div id="reg-step3-id-slot"></div>
           <div>
-            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.tutorBioLabel">自我介紹</label>
-            <textarea id="reg-tutor-bio" class="input-field" rows="3" maxlength="500" placeholder="簡單介紹自己的教學背景、經驗" data-i18n-placeholder="auth.tutorBioPlaceholder" style="width:100%; resize:vertical;"></textarea>
+            <label id="reg-username-label" style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.nicknameLabel">暱稱（顯示用）*</label>
+            <input type="text" id="reg-username" class="input-field" maxlength="30" placeholder="例如：Alex Wong" data-i18n-placeholder="profile.usernamePlaceholder">
           </div>
-
-          <div style="margin-top:10px;">
-            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.tutorSubjectsLabel">想教的科目 *（可選多科，亦可自行輸入）</label>
-            <div id="reg-tutor-subjects-picker"></div>
-            <input type="hidden" id="reg-tutor-subjects">
+          <div id="reg-tutor-gender-wrap" style="display:none;">
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorGenderLabel">性別 *</label>
+            <select id="reg-tutor-gender" class="input-field">
+              <option value="" data-i18n="reg.pleaseSelect">請選擇</option>
+              <option value="male" data-i18n="reg.genderMale">男</option>
+              <option value="female" data-i18n="reg.genderFemale">女</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.birthDateLabel">出生年月 *</label>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <select id="reg-birth-year" class="input-field" style="flex:1; min-width:90px;" onchange="window.updateRegBirthAgeDisplay && window.updateRegBirthAgeDisplay()">
+                <option value="" data-i18n="auth.yearOption">年</option>
+              </select>
+              <select id="reg-birth-month" class="input-field" style="flex:1; min-width:80px;" onchange="window.updateRegBirthAgeDisplay && window.updateRegBirthAgeDisplay()">
+                <option value="" data-i18n="auth.monthOption">月</option>
+              </select>
+              <span id="reg-birth-age-display" style="font-size:13px; color:#999; white-space:nowrap;"></span>
+            </div>
+          </div>
+          <div class="reg-email-field" id="reg-contact-email-wrap">
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.contactEmailLabel">電郵地址 *</label>
+            <input type="email" id="reg-contact-email" class="input-field" placeholder="example@gmail.com" data-i18n-placeholder="reg.contactEmailPlaceholder">
+            <p id="reg-contact-email-hint" style="font-size:12px; color:#999; margin-top:4px;" data-i18n="reg.contactEmailShortHint">註冊後會寄出驗證電郵</p>
+          </div>
+          <div id="reg-tutor-info-optin-wrap" style="display:flex; align-items:flex-start; gap:8px; background:#F5F7F8; border-radius:10px; padding:10px 12px;">
+            <input type="checkbox" id="reg-tutor-info-optin" style="margin-top:3px; flex-shrink:0; width:16px; height:16px;">
+            <label for="reg-tutor-info-optin" style="font-size:13px; color:#555; line-height:1.6;">
+              <span style="font-weight:bold; display:block;" data-i18n="profile.tutorOptInTitle">我願意接收補習導師及補習社的資訊</span>
+            </label>
+          </div>
+          <div id="reg-terms-wrap" style="display:flex; align-items:flex-start; gap:8px; background:#F5F7F8; border-radius:10px; padding:10px 12px;">
+            <input type="checkbox" id="reg-agree-terms" style="margin-top:3px; flex-shrink:0; width:16px; height:16px;">
+            <label for="reg-agree-terms" style="font-size:13px; color:#555; line-height:1.6;">
+              <span data-i18n="auth.agreeTermsPrefix">我已閱讀並同意</span>
+              <span style="color:#3F588F; text-decoration:underline; cursor:pointer;" data-i18n="auth.termsLinkText" onclick="event.preventDefault(); typeof window.openModal==='function' && window.openModal('modal-terms');">《服務條款》</span>
+              <span data-i18n="auth.andConnector">及</span>
+              <span style="color:#3F588F; text-decoration:underline; cursor:pointer;" data-i18n="auth.privacyLinkText" onclick="event.preventDefault(); typeof window.openModal==='function' && window.openModal('modal-privacy-policy');">《私隱政策》</span>
+              *
+            </label>
           </div>
         </div>
 
-        <div class="reg-email-field">
-          <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.contactEmailLabel">電郵地址 *</label>
-          <input type="email" id="reg-contact-email" class="input-field" required placeholder="example@school.edu.hk" data-i18n-placeholder="auth.contactEmailPlaceholder">
-          <p id="reg-contact-email-hint" style="font-size:13px; color:#999; margin-top:4px;" data-i18n="auth.contactEmailHint">不會用作登入，但需要進行電郵驗證：提交表格後會收到一封驗證電郵，請點擊當中的連結確認</p>
+        <!-- ===== v1.253.0：導師註冊（1 註冊方式 → 2 基本資料 → 3 學歷及身份 → 4 教學資料） ===== -->
+        <div id="reg-step-tutor-edu" class="reg-step" style="display:none; flex-direction:column; gap:10px;">
+          <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.tutorEduTitle">學歷及身份</div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorEduStatusLabel">現況 *</label>
+            <select id="reg-tutor-edu-status" class="input-field">
+              <option value="" data-i18n="reg.pleaseSelect">請選擇</option>
+              <option value="studying" data-i18n="reg.eduStudying">就讀中</option>
+              <option value="graduated" data-i18n="reg.eduGraduated">已畢業</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorSchoolLabel">就讀／畢業院校 *</label>
+            <select id="reg-tutor-school-select" class="input-field" onchange="window.onTutorSchoolSelectChange && window.onTutorSchoolSelectChange()">
+              <option value="" data-i18n="reg.pleaseSelect">請選擇</option>
+            </select>
+            <input type="text" id="reg-tutor-school" class="input-field" maxlength="60" style="display:none; margin-top:6px;" placeholder="請輸入院校名稱" data-i18n-placeholder="reg.tutorSchoolOtherPlaceholder">
+          </div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorMajorLabel">主修學科 *</label>
+            <input type="text" id="reg-tutor-major" class="input-field" maxlength="60" placeholder="例如：數學" data-i18n-placeholder="reg.tutorMajorPlaceholder">
+          </div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorIgLabel">Instagram ID *</label>
+            <input type="text" id="reg-tutor-instagram" class="input-field" maxlength="31" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例如：chan_tutor" data-i18n-placeholder="reg.tutorIgPlaceholder">
+            <p style="font-size:12px; color:#6B7894; margin-top:4px;" data-i18n="reg.tutorIgHint">我們會傳送確認訊息到你的 Instagram 收件匣，以核實導師身份。</p>
+          </div>
         </div>
 
-        <!-- v1.249.0：同意接收補習資訊（只限學生帳號；預設唔剔，未剔會喺提交時溫和提示一次） -->
-        <div id="reg-tutor-info-optin-wrap" style="display:flex; align-items:flex-start; gap:8px; background:#F5F7F8; border-radius:10px; padding:10px 12px;">
-          <input type="checkbox" id="reg-tutor-info-optin" style="margin-top:3px; flex-shrink:0; width:16px; height:16px;">
-          <label for="reg-tutor-info-optin" style="font-size:13px; color:#555; line-height:1.6;">
-            <span style="font-weight:bold; display:block;" data-i18n="profile.tutorOptInTitle">我願意接收補習導師及補習社的資訊</span>
-            <span style="color:#888; display:block;" data-i18n="reg.tutorOptInShortHint">日後可收到你所在地區的補習導師、補習社及學習資源資訊。可隨時在「我的帳戶」取消。</span>
-          </label>
+        <div id="reg-step-tutor" class="reg-step" style="display:none; flex-direction:column; gap:10px;">
+          <div style="font-size:15px; font-weight:bold; color:var(--brand-800);" data-i18n="reg.tutorStepTitle">教學資料</div>
+          <div id="register-tutor-fields" style="display:none;">
+            <div>
+              <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorSubjectsLabel">任教學科 *（最多 3 項）</label>
+              <div id="reg-tutor-subjects-picker"></div>
+              <input type="hidden" id="reg-tutor-subjects">
+            </div>
+          </div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorDistrictsLabel">任教區域（可選多區）</label>
+            <div id="reg-tutor-districts-picker"></div>
+            <input type="hidden" id="reg-tutor-districts">
+          </div>
+          <div>
+            <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="reg.tutorOnlineLabel">會否教授網課 *</label>
+            <select id="reg-tutor-online" class="input-field">
+              <option value="" data-i18n="reg.pleaseSelect">請選擇</option>
+              <option value="yes" data-i18n="reg.onlineYes">會</option>
+              <option value="no" data-i18n="reg.onlineNo">不會</option>
+            </select>
+          </div>
+          <div style="font-size:12px; color:#6B7894;" data-i18n="reg.tutorApprovalNote">提交後由管理員審批，批准後即可使用導師功能。</div>
+          <div id="reg-tutor-terms-slot"></div>
         </div>
 
-        <!-- 同意條款：註冊前一定要剔選先可以提交（required），連結
-             會打開下面嘅 modal-terms／modal-privacy-policy（喺註冊視窗
-             之上再彈多一層，唔會令註冊視窗關閉、之前填嘅資料唔會
-             因此不見咗）。見 #10 審查報告：未成年使用者收集個人資料，
-             一定要有清晰嘅同意機制先可以正式對外。 -->
-        <div style="display:flex; align-items:flex-start; gap:8px; background:#F5F7F8; border-radius:10px; padding:10px 12px;">
-          <input type="checkbox" id="reg-agree-terms" required style="margin-top:3px; flex-shrink:0; width:16px; height:16px;">
-          <label for="reg-agree-terms" style="font-size:13px; color:#555; line-height:1.6;">
-            <span data-i18n="auth.agreeTermsPrefix">我已閱讀並同意</span>
-            <span style="color:#3F588F; text-decoration:underline; cursor:pointer;" data-i18n="auth.termsLinkText" onclick="event.preventDefault(); typeof window.openModal==='function' && window.openModal('modal-terms');">《服務條款》</span>
-            <span data-i18n="auth.andConnector">及</span>
-            <span style="color:#3F588F; text-decoration:underline; cursor:pointer;" data-i18n="auth.privacyLinkText" onclick="event.preventDefault(); typeof window.openModal==='function' && window.openModal('modal-privacy-policy');">《私隱政策》</span>
-            *
-          </label>
-        </div>
-
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-          <span style="font-size:13px; color:#3F588F; cursor:pointer;" data-i18n="auth.alreadyHaveAccountLink" onclick="typeof window.closeModal==='function' && window.closeModal('modal-register'); typeof window.openModal==='function' && window.openModal('modal-login');">已有帳號？點此登入</span>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-outline" type="button" data-i18n="common.cancel" onclick="window.cancelRegister ? window.cancelRegister() : closeModal('modal-register')">取消</button>
-            <button class="btn btn-primary" type="submit" data-i18n="auth.registerSubmitBtn">完成註冊並登入</button>
+        <!-- 底部按鈕 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;">
+          <span id="reg-login-link" style="font-size:13px; color:#3F588F; cursor:pointer;" data-i18n="auth.alreadyHaveAccountLink" onclick="typeof window.closeModal==='function' && window.closeModal('modal-register'); typeof window.openModal==='function' && window.openModal('modal-login');">已有帳號？點此登入</span>
+          <div style="display:flex; gap:6px; margin-left:auto;">
+            <button class="btn btn-outline" type="button" id="reg-back-btn" style="display:none;" data-i18n="reg.backBtn" onclick="window.regGoBack && window.regGoBack()">上一步</button>
+            <button class="btn btn-outline" type="button" id="reg-cancel-btn" data-i18n="common.cancel" onclick="window.cancelRegister ? window.cancelRegister() : closeModal('modal-register')">取消</button>
+            <button class="btn btn-primary" type="button" id="reg-next-btn" style="display:none;" data-i18n="reg.nextBtn" onclick="window.regGoNext && window.regGoNext()">下一步</button>
+            <button class="btn btn-primary" type="submit" id="reg-submit-btn" style="display:none;" data-i18n="auth.registerSubmitBtn">完成註冊</button>
           </div>
         </div>
       </form>
@@ -3619,7 +3672,11 @@
   <div class="modal-backdrop" id="modal-reg-optin-nudge" style="display:none;">
     <div class="modal-box" style="max-width:420px;">
       <h3 style="font-size:17px; font-weight:bold; color:var(--brand-800); margin-bottom:8px;" data-i18n="reg.optInNudgeTitle">想收到附近的補習資訊嗎？</h3>
-      <p style="font-size:14px; color:#555; line-height:1.7; margin-bottom:16px;" data-i18n="reg.optInNudgeBody">勾選後，日後可收到你所在地區經審核的補習導師、補習社及學習資源資訊，方便你找到合適的補習。你的個人資料不會提供予導師或補習社，亦可隨時在「我的帳戶」取消。</p>
+      <ul style="font-size:14px; color:#555; line-height:1.8; margin:0 0 16px; padding-left:20px;">
+        <li data-i18n="reg.optInNudgeB1">你所在地區經審核的導師及補習社資訊</li>
+        <li data-i18n="reg.optInNudgeB2">個人資料不會提供予導師或補習社</li>
+        <li data-i18n="reg.optInNudgeB3">可隨時在「我的帳戶」取消</li>
+      </ul>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button type="button" class="btn btn-primary" style="justify-content:center;" data-i18n="reg.optInNudgeYes" onclick="window.resolveRegOptInNudge && window.resolveRegOptInNudge(true)">好，我想收到</button>
         <button type="button" class="btn btn-outline" style="justify-content:center;" data-i18n="reg.optInNudgeNo" onclick="window.resolveRegOptInNudge && window.resolveRegOptInNudge(false)">暫時不用，繼續註冊</button>
@@ -3643,7 +3700,7 @@
   <div class="modal-backdrop" id="modal-privacy-policy" style="display:none; align-items:flex-start; padding-top:40px;">
     <div class="modal-box" style="max-width:640px; max-height:85vh; overflow-y:auto;">
       <h3 data-i18n="landing.footerPrivacy" style="font-size:17px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">私隱政策</h3>
-      <p data-i18n="legal.privacyDates" style="font-size:12px; color:#999; margin-bottom:14px;">生效日期：2026 年 9 月 1 日　最後更新日期：2026 年 11 月 24 日</p>
+      <p data-i18n="legal.privacyDates" style="font-size:12px; color:#999; margin-bottom:14px;">生效日期：2026 年 9 月 1 日　最後更新日期：2026 年 11 月 28 日</p>
       <!-- 同上面modal-terms一樣，內容可以由Admin後台「條款內容」分頁
            編輯，未編輯之前保持顯示下面呢份寫死嘅繁體中文版本做預設。 -->
       <div id="privacy-content-body" style="font-size:13px; color:#444; line-height:1.8;">
@@ -3652,22 +3709,23 @@
         <p style="font-weight:bold; margin-top:14px;">第一條　本政策之適用範圍</p>
         <p>本政策適用於閣下透過 concenmate.com 及其任何相關子網域，以及透過本服務之 Android 及 iOS 應用程式使用本服務之情況。倘若閣下未滿十八歲，本公司建議由閣下之家長或監護人陪同閱讀本政策，並就使用本服務一事給予同意。</p>
         <p style="font-weight:bold; margin-top:14px;">第二條　本公司所收集之資料類別</p>
-        <p>本公司因提供本服務之需要，可能收集以下類別之資料：<br>（一）帳戶資料：登入識別碼、電郵地址、聯絡電郵、密碼及顯示名稱，於帳戶註冊時收集。密碼經 Firebase 身份驗證服務加密處理，本公司無法讀取。如閣下選擇以 Google 帳戶註冊或登入，本公司只會從 Google 取得閣下之電郵地址，用作識別帳戶；<br>（二）公開 ID：系統自動編配之六位字元代碼，供其他使用者搜尋閣下及加入好友之用，與閣下之登入識別碼分開，其他使用者無法藉此得知閣下之登入識別碼；<br>（三）個人檔案資料：出生年月、學歷、年級、學校、學校所在地區、喜愛及不喜愛之科目及頭像，部分於註冊時收集，其餘由閣下於「完成個人資料」時自行提供；<br>（四）學生身份核實資料：中學生用作核實身份之學校電郵地址，以及每學年之學歷確認紀錄；學校電郵只用作核實身份，不會公開；<br>（五）學習記錄：累積溫習時數、經驗值、等級、積分、扭蛋券、貼圖收藏及扭蛋紀錄，於使用服務過程中自動記錄；<br>（六）相片：閣下上載之溫習相片、頭像，以及疑難解答區之提問及回答所附相片；<br>（七）社交互動資料：好友名單、追蹤紀錄、即時通訊內容、疑難解答區之提問及回答，於閣下主動使用相關功能時收集；<br>（八）溫習室及視訊相關資料：房間設定、加入及離開時間，以及建立視像連線所需之協調訊息，於閣下使用視訊溫習室功能時收集；<br>（九）直播相關資料：直播標題、科目、開始及結束時間、觀看人數、直播留言、封鎖紀錄，以及未成年使用者就直播取得父母或監護人同意之確認紀錄，於閣下使用直播功能時收集；<br>（十）舉報資料：舉報內容及相關佐證（包括截圖），於閣下提交舉報時收集；<br>（十一）違規及停權紀錄：於本公司處理舉報時記錄；<br>（十二）推送通知資料：如閣下於應用程式啟用推送通知，本公司會儲存閣下裝置之通知識別碼及閣下之通知設定；<br>（十三）補習資訊同意紀錄：閣下是否同意接收補習導師、補習社及學習資源之資訊，以及同意或取消之時間；<br>（十四）技術資料：瀏覽器類型、裝置資訊、網際網路協定（IP）位址，以及程式錯誤報告，於閣下連接本服務時由基礎設施自動記錄。</p>
+        <p>本公司因提供本服務之需要，可能收集以下類別之資料：<br>（一）帳戶資料：登入識別碼、電郵地址、聯絡電郵、密碼及顯示名稱，於帳戶註冊時收集。密碼經 Firebase 身份驗證服務加密處理，本公司無法讀取。如閣下選擇以 Google 帳戶註冊或登入，本公司只會從 Google 取得閣下之電郵地址，用作識別帳戶；<br>（二）公開 ID：系統自動編配之六位字元代碼，供其他使用者搜尋閣下及加入好友之用，與閣下之登入識別碼分開，其他使用者無法藉此得知閣下之登入識別碼；<br>（三）個人檔案資料：出生年月、學歷、年級、學校、學校所在地區、喜愛及不喜愛之科目及頭像，部分於註冊時收集，其餘由閣下於「完成個人資料」時自行提供；<br>（四）學生身份核實資料：中學生用作核實身份之學校電郵地址，以及每學年之學歷確認紀錄；學校電郵只用作核實身份，不會公開；<br>（五）學習記錄：累積溫習時數、經驗值、等級、積分、扭蛋券、貼圖收藏及扭蛋紀錄，於使用服務過程中自動記錄；<br>（六）相片：閣下上載之溫習相片、頭像，以及疑難解答區之提問及回答所附相片；<br>（七）社交互動資料：好友名單、追蹤紀錄、即時通訊內容、疑難解答區之提問及回答，於閣下主動使用相關功能時收集；<br>（八）溫習室及視訊相關資料：房間設定、加入及離開時間，以及建立視像連線所需之協調訊息，於閣下使用視訊溫習室功能時收集；<br>（九）直播相關資料：直播標題、科目、開始及結束時間、觀看人數、直播留言、封鎖紀錄，以及未成年使用者就直播取得父母或監護人同意之確認紀錄，於閣下使用直播功能時收集；<br>（十）舉報資料：舉報內容及相關佐證（包括截圖），於閣下提交舉報時收集；<br>（十一）違規及停權紀錄：於本公司處理舉報時記錄；<br>（十二）推送通知資料：如閣下於應用程式啟用推送通知，本公司會儲存閣下裝置之通知識別碼及閣下之通知設定；<br>（十三）補習資訊同意紀錄：閣下是否同意接收補習導師、補習社及學習資源之資訊，以及同意或取消之時間；<br>（十四）導師申請資料：申請成為導師之使用者所提供之導師稱呼、性別、出生年月、現況（就讀中或已畢業）、就讀或畢業院校、主修學科、Instagram 帳戶名稱、任教學科、任教區域及會否教授網課，於閣下提交導師申請時收集；<br>（十五）技術資料：瀏覽器類型、裝置資訊、網際網路協定（IP）位址，以及程式錯誤報告，於閣下連接本服務時由基礎設施自動記錄。</p>
         <p>關於視訊及語音資料之特別聲明：本服務之視訊溫習室功能採用點對點即時通訊技術（WebRTC），使用者之鏡頭及咪高峰畫面一般於瀏覽器之間直接傳輸；如雙方無法直接連線，則會經 Cloudflare 之中轉伺服器以加密方式轉送。本服務之直播功能則經本公司租用之直播伺服器（由 Vultr 提供，位於日本）即時轉送直播主之鏡頭畫面予觀眾。上述影像及聲音均只作即時傳送，本公司不會錄製或儲存。本公司之資料庫僅用作交換建立連線所需之協調（signaling）訊息。</p>
         <p>本公司不會收集閣下之身份證明文件號碼、住址、電話號碼，或信用卡及其他付款工具資料；本服務於現階段並不涉及任何收費功能。</p>
         <p style="font-weight:bold; margin-top:14px;">第三條　提供資料屬自願或必須</p>
-        <p>註冊帳戶時，閣下必須提供登入識別碼、電郵地址、密碼及顯示名稱；如未能提供，本公司將無法為閣下開設帳戶。出生年月、學歷、年級、學校、地區及科目等資料屬自願提供，惟本服務部分功能須按閣下之年齡或學歷決定使用資格，包括中學生溫習室、公開溫習室、直播功能及學校排行榜。如閣下未有提供該等資料，或所提供之學生身份未經核實，閣下可能無法使用相關功能。</p>
+        <p>註冊帳戶時，閣下必須提供登入識別碼、電郵地址、密碼及顯示名稱；如未能提供，本公司將無法為閣下開設帳戶。出生年月、學歷、年級、學校、地區及科目等資料屬自願提供，惟本服務部分功能須按閣下之年齡或學歷決定使用資格，包括中學生溫習室、公開溫習室、直播功能及學校排行榜。如閣下未有提供該等資料，或所提供之學生身份未經核實，閣下可能無法使用相關功能。申請成為導師時，閣下必須提供第二條第（十四）項所載之導師申請資料；如未能提供，本公司將無法處理閣下之導師申請。</p>
         <p style="font-weight:bold; margin-top:14px;">第四條　收集資料之目的</p>
-        <p>本公司收集及處理閣下之個人資料，僅限於下列目的：<br>（一）提供及維持本服務之核心功能，包括帳戶登入、溫習室運作、學習進度追蹤、排行榜及社交互動功能；<br>（二）按閣下之年齡及學歷決定閣下可使用之溫習室及功能，以保障未成年使用者之安全；<br>（三）維護帳戶安全及防止濫用行為，包括偵測異常操作、審查上載之相片、處理舉報事宜，以及執行本公司服務條款所載之違規處理；<br>（四）發送電郵驗證、學校電郵驗證及重設密碼訊息（詳見第七條），以及發送閣下已選擇接收之推送通知；<br>（五）分析及改善本服務之功能與使用體驗，以及偵測及修正程式錯誤。<br>直接促銷：本公司只會在取得閣下同意後，方會將閣下之個人資料用於直接促銷。如閣下於「我的帳戶」勾選「我願意接收補習導師及補習社的資訊」，本公司會使用閣下之地區、年級及科目，在本服務內向閣下提供經本公司審核之補習導師、補習社及學習資源之資訊。閣下可於註冊時或日後於「我的帳戶」選擇是否同意。本公司不會將閣下之個人資料提供予任何補習導師、補習社或其他第三方作直接促銷之用。閣下可隨時於「我的帳戶」取消勾選，或透過第十二條所載之聯絡方式通知本公司；本公司其後將停止將閣下之個人資料用於直接促銷，閣下無須支付任何費用。除上述情況外，本公司不會將閣下之個人資料用於任何其他直接促銷。</p>
+        <p>本公司收集及處理閣下之個人資料，僅限於下列目的：<br>（一）提供及維持本服務之核心功能，包括帳戶登入、溫習室運作、學習進度追蹤、排行榜及社交互動功能；<br>（二）按閣下之年齡及學歷決定閣下可使用之溫習室及功能，以保障未成年使用者之安全；<br>（三）維護帳戶安全及防止濫用行為，包括偵測異常操作、審查上載之相片、處理舉報事宜，以及執行本公司服務條款所載之違規處理；<br>（四）發送電郵驗證、學校電郵驗證及重設密碼訊息（詳見第七條），以及發送閣下已選擇接收之推送通知；<br>（五）分析及改善本服務之功能與使用體驗，以及偵測及修正程式錯誤；<br>（六）審批導師申請及核實導師身份，包括經 Instagram 向申請人傳送確認訊息。<br>直接促銷：本公司只會在取得閣下同意後，方會將閣下之個人資料用於直接促銷。如閣下於「我的帳戶」勾選「我願意接收補習導師及補習社的資訊」，本公司會使用閣下之地區、年級及科目，在本服務內向閣下提供經本公司審核之補習導師、補習社及學習資源之資訊。閣下可於註冊時或日後於「我的帳戶」選擇是否同意。本公司不會將閣下之個人資料提供予任何補習導師、補習社或其他第三方作直接促銷之用。閣下可隨時於「我的帳戶」取消勾選，或透過第十二條所載之聯絡方式通知本公司；本公司其後將停止將閣下之個人資料用於直接促銷，閣下無須支付任何費用。除上述情況外，本公司不會將閣下之個人資料用於任何其他直接促銷。</p>
         <p>廣告：本服務或會在部分頁面（例如溫習排行榜）顯示標明為「廣告」之補習服務廣告。此類廣告按該頁面所顯示之內容（例如所顯示之地區）選取，不會使用閣下之個人資料選取，本公司亦不會將閣下之個人資料提供予廣告客戶。廣告點擊次數只作整體統計，不會記錄點擊者身份。</p>
         <p style="font-weight:bold; margin-top:14px;">第五條　向其他使用者公開之資料</p>
         <p>為提供社交功能，下列資料會向本服務之其他使用者公開：閣下之顯示名稱、公開 ID、頭像、年級、喜愛及不喜愛之科目、累積溫習時數、經驗值、等級、帳戶類型，以及粉絲及追蹤人數。閣下之學校於個人檔案中只向閣下之好友顯示；惟如閣下已填寫學校，閣下之顯示名稱、頭像、年級及溫習時數會出現於所屬學校及地區之溫習排行榜，因此其他使用者可從排行榜得知閣下所屬之學校及地區。閣下之溫習相片預設只向閣下本人及閣下之好友顯示；如閣下於「我的帳戶」中將溫習相片設定為公開，則所有已登入之使用者均可查看。閣下於疑難解答區發佈之提問、回答及所附相片，會向所有已登入之使用者公開。</p>
         <p>閣下之登入識別碼、電郵地址、聯絡電郵、出生年月及學校電郵不會向其他使用者公開。</p>
+        <p>關於導師之公開資料：導師申請獲批准後，導師之稱呼、性別、就讀或畢業院校、主修學科、任教學科、任教區域及會否教授網課，可能於本服務內向其他已登入之使用者顯示。導師之 Instagram 帳戶名稱及出生年月只供本公司核實身份之用，不會公開。</p>
         <p>關於直播之公開資料：直播期間，直播主之顯示名稱、直播標題、科目及鏡頭畫面，會向所有已登入本服務之使用者公開；觀眾於直播發表之留言及其顯示名稱，會向該直播之所有觀眾公開。</p>
         <p style="font-weight:bold; margin-top:14px;">第六條　資料儲存地點及保安措施</p>
         <p>閣下之個人資料儲存於 Google Firebase（包括 Firestore 資料庫及 Cloud Storage 儲存空間），該等服務由 Google Cloud Platform 提供。資料於傳輸過程中，均以超文本傳輸安全協定（HTTPS/TLS）加密。本公司並已採取下列保安措施：<br>（一）Firebase App Check（結合 reCAPTCHA Enterprise），用以識別及阻截非經正常途徑發出之存取請求；<br>（二）資料庫及儲存空間存取規則，訂明使用者僅可存取屬於自己或獲准查看之資料，唯獲授權之管理員方可存取管理功能；<br>（三）單次資料變更幅度限制，就學習進度等敏感數值之單次變更設有上限，以防止篡改；<br>（四）重設密碼及登入等功能設有次數限制，以防止濫用；<br>（五）資料庫每日自動備份，備份資料保留七日，以便於發生故障時還原資料。</p>
         <p style="font-weight:bold; margin-top:14px;">第七條　資料之披露、第三方服務提供者及跨境轉移</p>
-        <p>本公司不會出售或出租閣下之個人資料予任何第三方。惟為提供本服務所需之技術支援，本公司會將有限度之資料傳送予下列第三方服務提供者：<br>（一）Google Firebase 及 Google Cloud——提供資料庫、身份驗證、檔案儲存、伺服器運算、推送通知及防濫用機制等服務；<br>（二）Google Cloud Vision——自動審查閣下上載之頭像及相片是否含有不當內容。相片只作即時分析之用；<br>（三）EmailJS——用於發送電郵驗證、學校電郵驗證及重設密碼訊息，僅會接觸相關電郵地址；<br>（四）Cloudflare——提供視訊溫習室之中轉伺服器，只作即時轉送加密影像及聲音；<br>（五）Vultr——提供直播伺服器，只作即時轉送直播影像；<br>（六）Sentry——收集程式錯誤報告（包括瀏覽器類型、裝置資訊及發生錯誤之頁面），用作偵測及修正程式錯誤；<br>（七）Apple 及 Google——如閣下使用應用程式並啟用推送通知，通知會經 Apple 推送通知服務或 Firebase 雲端通訊傳送至閣下之裝置。</p>
+        <p>本公司不會出售或出租閣下之個人資料予任何第三方。惟為提供本服務所需之技術支援，本公司會將有限度之資料傳送予下列第三方服務提供者：<br>（一）Google Firebase 及 Google Cloud——提供資料庫、身份驗證、檔案儲存、伺服器運算、推送通知及防濫用機制等服務；<br>（二）Google Cloud Vision——自動審查閣下上載之頭像及相片是否含有不當內容。相片只作即時分析之用；<br>（三）EmailJS——用於發送電郵驗證、學校電郵驗證及重設密碼訊息，僅會接觸相關電郵地址；<br>（四）Cloudflare——提供視訊溫習室之中轉伺服器，只作即時轉送加密影像及聲音；<br>（五）Vultr——提供直播伺服器，只作即時轉送直播影像；<br>（六）Sentry——收集程式錯誤報告（包括瀏覽器類型、裝置資訊及發生錯誤之頁面），用作偵測及修正程式錯誤；<br>（七）Apple 及 Google——如閣下使用應用程式並啟用推送通知，通知會經 Apple 推送通知服務或 Firebase 雲端通訊傳送至閣下之裝置；<br>（八）Meta Platforms（Instagram）——本公司核實導師身份時，會經 Instagram 向申請人傳送確認訊息。</p>
         <p>上述服務提供者之伺服器可能位於香港以外之地區（包括亞洲、美國及歐洲）。本公司只會將提供本服務所需之資料轉移至該等地區，並只選用具備合理資料保安措施之服務提供者。</p>
         <p>倘若本公司因法律程序而有責任披露閣下之個人資料，本公司將依法配合，並於法律容許之範圍內事先通知閣下；如涉及懷疑刑事罪行或兒童安全，本公司可依法向執法機關披露相關資料。</p>
         <p style="font-weight:bold; margin-top:14px;">第八條　自動審查</p>
@@ -4795,14 +4853,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.250.0"></script>
+  <script src="js/i18n.js?v=1.253.2"></script>
 
-  <script src="js/app-features.js?v=1.250.0"></script>
+  <script src="js/app-features.js?v=1.253.2"></script>
 
-  <script type="module" src="js/app-core.js?v=1.250.0"></script>
+  <script type="module" src="js/app-core.js?v=1.253.2"></script>
 
-  <script src="js/room-video.js?v=1.250.0"></script>
-  <script src="js/stream.js?v=1.250.0"></script>
+  <script src="js/room-video.js?v=1.253.2"></script>
+  <script src="js/stream.js?v=1.253.2"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5073,7 +5131,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.250.0"></script>
+  <script src="js/site-config.js?v=1.253.2"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5100,7 +5158,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.250.0"></script>
+  <script src="js/tutor-panel.js?v=1.253.2"></script>
 
 </body>
 </html>

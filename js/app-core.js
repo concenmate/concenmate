@@ -1151,7 +1151,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       return !!(u && Array.isArray(u.providerData) && u.providerData.some(p => p && p.providerId === 'google.com'));
     }
     window.isGoogleAccount = function() { return isGoogleAuthUser(auth.currentUser); };
-    window.signInWithGoogle = async function() {
+    // v1.251.1：fromRegister＝喺註冊視窗撳；如果呢個 Google 帳戶已註冊，會直接登入並提示
+    window.signInWithGoogle = async function(fromRegister) {
       if (window.IS_NATIVE_APP) {
         window.showToast(window.t('auth.googleNotInApp', 'App 暫未支援 Google 登入，請使用帳號 ID 登入'), '');
         return;
@@ -1165,7 +1166,11 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         const snap = await getDoc(doc(db, 'users', cred.user.uid)).catch(() => null);
         if (snap && snap.exists()) {
           window.closeModal('modal-register');
-          window.showToast(window.t('core.welcomeBack', '歡迎回來 ConcenMate！'), '');
+          if (fromRegister === 'register') {
+            window.showToast(window.t('auth.googleAlreadyRegistered', '此 Google 帳戶已經註冊，已為你直接登入'), '');
+          } else {
+            window.showToast(window.t('core.welcomeBack', '歡迎回來 ConcenMate！'), '');
+          }
           if (typeof window.switchTab === 'function') window.switchTab('home');
         }
       } catch (error) {
@@ -1200,12 +1205,14 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       ['reg-password', 'reg-password-confirm', 'reg-contact-email'].forEach(id => { const el = document.getElementById(id); if (el) el.required = true; });
       const banner = document.getElementById('reg-google-banner'); if (banner) banner.style.display = 'none';
       window.__googleRegUser = null;
+      if (typeof window.regWizardReset === 'function') window.regWizardReset();
     }
     // 取消註冊：Google 模式下要一併登出（未完成註冊的 Google 登入不保留）
     window.cancelRegister = async function() {
       const wasGoogle = !!window.__googleRegUser;
       window.closeModal('modal-register');
       leaveGoogleMode();
+      window.__regTutorMode = false;
       if (wasGoogle) { try { await signOut(auth); } catch (_) {} }
     };
 
@@ -1286,12 +1293,22 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
           createdAt: new Date().toISOString(),
           // v1.249.0：註冊時是否同意接收補習資訊（記低同意時間作紀錄）
           tutorInfoOptIn: profileData.tutorInfoOptIn === true,
-          tutorInfoOptInAt: Date.now()
+          tutorInfoOptInAt: Date.now(),
+          // v1.251.0：揀咗中學生 → 要完成學校電郵驗證先可以使用（由伺服器驗證成功後清除）
+          ...(profileData.signupSecondary ? { signupVerifyRequired: true } : {})
           // v1.239.0：學歷改為註冊後在「完成個人資料」填寫，屆時由伺服器記錄本學年已確認
         };
 
         await setDoc(doc(db, "users", uid), newProfile);
         window.currentUser = newProfile;
+        // v1.251.0：中學生——即時把學歷設為中學生（伺服器再核對年齡），之後進入學校電郵驗證
+        if (profileData.signupSecondary) {
+          try {
+            const r = await window.callCloudFunction('confirmEducation', { isSecondary: true });
+            newProfile.isSecondaryStudent = true;
+            if (r && r.educationConfirmedYear) newProfile.educationConfirmedYear = r.educationConfirmedYear;
+          } catch (e) { console.error('註冊時設定中學生失敗（驗證頁會再試）:', e); }
+        }
 
         // 寄驗證電郵係「錦上添花」，就算寄唔到（例如 EmailJS 未設定、
         // 用戶網絡有問題）都唔應該擋住成個註冊流程，所以特登唔用
@@ -1313,6 +1330,13 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
               bio: profileData.tutorBio || '',
               subjectsIntended: profileData.tutorSubjects || [],
               contactInfo: profileData.contactEmail || '',
+              gender: profileData.tutorGender || '',
+              eduStatus: profileData.tutorEduStatus || '',
+              school: profileData.tutorSchool || '',
+              major: profileData.tutorMajor || '',
+              instagram: profileData.tutorInstagram || '',
+              districts: profileData.tutorDistricts || [],
+              teachOnline: profileData.tutorTeachOnline === true,
             });
             tutorApplySucceeded = true;
           } catch (applyErr) {
@@ -1330,6 +1354,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
           return;
         }
         window.updateUserAuthUI();
+        if (profileData.signupSecondary) {
+          window.showToast(window.t('reg.secondaryNextToast', '帳戶已建立！最後一步：驗證學校電郵'), '');
+          return;
+        }
         if (profileData.accountType === 'tutor') {
           if (tutorApplySucceeded) {
             window.showToast(window.t('core.registerSuccessTutorAppliedTemplate', `註冊成功！您的帳號 ID 是「${loginId}」。導師身份申請已經一併送出，請等候管理員審批，審批結果會在「我的帳戶」顯示`).replace('{id}', loginId), "🎓");
@@ -1511,6 +1539,53 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
     // hidden input 用剔選 chip 揀最多 N 科」，冚唔到「喜愛」定「討厭」
     // 呢啲語意，所以「討厭學科」欄位都直接借用返呢個函數（唔使另外
     // 寫多次一模一樣嘅邏輯），淨係傳唔同嘅 pickerId／hiddenInputId。
+    // v1.253.1：導師「就讀／畢業院校」下拉選單（最後一項「其他」→ 自行輸入）
+    window.populateTutorSchoolSelect = function() {
+      const sel = document.getElementById('reg-tutor-school-select');
+      if (!sel || sel.options.length > 1) return;
+      (window.HK_TERTIARY_INSTITUTIONS_COMMON || []).forEach(name => {
+        const o = document.createElement('option'); o.value = name; o.textContent = name; sel.appendChild(o);
+      });
+      const other = document.createElement('option');
+      other.value = '__other'; other.textContent = window.t('reg.tutorSchoolOther', '其他（自行輸入）');
+      sel.appendChild(other);
+    };
+    window.onTutorSchoolSelectChange = function() {
+      const sel = document.getElementById('reg-tutor-school-select');
+      const input = document.getElementById('reg-tutor-school');
+      if (!sel || !input) return;
+      const isOther = sel.value === '__other';
+      input.style.display = isOther ? '' : 'none';
+      input.value = isOther ? '' : sel.value;
+      if (isOther) input.focus();
+    };
+
+    // v1.253.0：任教區域多選（十八區，按港島／九龍／新界分組）
+    window.renderRegDistrictPicker = function(pickerId, hiddenInputId) {
+      const picker = document.getElementById(pickerId);
+      const hiddenInput = document.getElementById(hiddenInputId);
+      if (!picker || !hiddenInput || !window.HK_DISTRICT_REGION_GROUPS) return;
+      const selected = new Set((hiddenInput.value || '').split('、').map(s => s.trim()).filter(Boolean));
+      const tr = (d) => window.translateDistrictName ? window.translateDistrictName(d) : d;
+      function render() {
+        picker.innerHTML = window.HK_DISTRICT_REGION_GROUPS.map(g => `
+          <div style="font-size:12px; color:#6B7894; margin:4px 0 2px;">${window.escapeHtml(tr(g.region))}</div>
+          <div style="display:flex; flex-wrap:wrap;">${g.districts.map(d => {
+            const on = selected.has(d);
+            return `<button type="button" class="tag" data-district="${window.escapeHtml(d)}" style="cursor:pointer; border:1px solid ${on ? 'var(--brand-500)' : '#ddd'}; background:${on ? 'var(--brand-500)' : '#F5F7F8'}; color:${on ? '#fff' : '#555'}; border-radius:99px; padding:4px 10px; font-size:13px; margin:0 6px 6px 0;">${on ? '✓ ' : ''}${window.escapeHtml(tr(d))}</button>`;
+          }).join('')}</div>`).join('');
+        picker.querySelectorAll('button[data-district]').forEach(btn => {
+          btn.onclick = () => {
+            const d = btn.getAttribute('data-district');
+            if (selected.has(d)) selected.delete(d); else selected.add(d);
+            hiddenInput.value = Array.from(selected).join('、');
+            render();
+          };
+        });
+      }
+      render();
+    };
+
     window.renderStudentFavSubjectChipPicker = function(pickerId, hiddenInputId, maxSelect) {
       const picker = document.getElementById(pickerId);
       const hiddenInput = document.getElementById(hiddenInputId);
@@ -2157,8 +2232,15 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       // 唔使嘅工夫；每次切返導師嗰邊都重畫一次，會保留返之前剔選開嘅
       // 內容，因為 renderTutorSubjectChipPicker() 係由 hidden input 而家
       // 嘅 value 讀返選咗乜嘢）
-      if (isTutor && typeof window.renderTutorSubjectChipPicker === 'function') {
-        window.renderTutorSubjectChipPicker('reg-tutor-subjects-picker', 'reg-tutor-subjects');
+      // v1.253.0：註冊時任教學科最多 3 項，另加任教區域
+      if (isTutor && typeof window.renderStudentFavSubjectChipPicker === 'function') {
+        window.renderStudentFavSubjectChipPicker('reg-tutor-subjects-picker', 'reg-tutor-subjects', 3);
+      }
+      if (isTutor && typeof window.populateTutorSchoolSelect === 'function') {
+        window.populateTutorSchoolSelect();
+      }
+      if (isTutor && typeof window.renderRegDistrictPicker === 'function') {
+        window.renderRegDistrictPicker('reg-tutor-districts-picker', 'reg-tutor-districts');
       }
 
       // 揀「我是學生」就填好「地區／學校」兩級選單，同埋畫返「喜愛
@@ -2182,6 +2264,161 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         }
       }
     };
+
+    // ===================== v1.251.0：註冊分步驟 =====================
+    // 1 註冊方式（Google／帳號 ID＋密碼）→ 2 身份（中學生／大學生或其他／導師）→ 3 基本資料
+    // → 4 學校電郵驗證碼（只限中學生，帳戶建立後喺 #school-verify-screen 進行，必須完成）
+    // v1.252.0：導師註冊完全獨立（首頁「導師註冊」按鈕）：1 註冊方式 → 2 基本資料 → 3 教學資料
+    const regState = { step: 1, method: null, identity: null };
+    function regIsTutor() { return window.__regTutorMode === true; }
+    function regTotalSteps() { return (regIsTutor() || regState.identity === 'secondary') ? 4 : 3; }
+    // 每一步對應邊個面板
+    function regPanelFor(st) {
+      if (regIsTutor()) return ({ 1: 'reg-step-1', 2: 'reg-step-3', 3: 'reg-step-tutor-edu', 4: 'reg-step-tutor' })[st];
+      return 'reg-step-' + st;
+    }
+    window.openRegister = function(mode) {
+      window.__regTutorMode = (mode === 'tutor');
+      if (typeof window.openModal === 'function') window.openModal('modal-register');
+    };
+    function regRender() {
+      const st = regState.step;
+      const tutor = regIsTutor();
+      const panel = regPanelFor(st);
+      ['reg-step-1', 'reg-step-2', 'reg-step-3', 'reg-step-tutor-edu', 'reg-step-tutor'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = (id === panel) ? 'flex' : 'none'; });
+      const title = document.getElementById('reg-title');
+      if (title) title.textContent = tutor ? window.t('reg.tutorTitle', '導師註冊') : window.t('auth.registerTitle', '註冊 ConcenMate 會員');
+      // v1.253.0：導師註冊——暱稱改為「導師稱呼」，並加性別
+      const nameLabel = document.getElementById('reg-username-label');
+      if (nameLabel) nameLabel.textContent = tutor ? window.t('reg.tutorNameLabel', '導師稱呼 *') : window.t('auth.nicknameLabel', '暱稱（顯示用）*');
+      const nameInput = document.getElementById('reg-username');
+      if (nameInput) nameInput.placeholder = tutor ? window.t('reg.tutorNamePlaceholder', '例如：陳老師') : window.t('profile.usernamePlaceholder', '例如：Alex Wong');
+      const genderWrap = document.getElementById('reg-tutor-gender-wrap');
+      if (genderWrap) genderWrap.style.display = tutor ? '' : 'none';
+      // 同意條款：導師註冊放喺最後一步（教學資料），學生放喺基本資料
+      const terms = document.getElementById('reg-terms-wrap');
+      const tSlot = document.getElementById('reg-tutor-terms-slot');
+      const s3 = document.getElementById('reg-step-3');
+      if (terms && tSlot && s3) {
+        if (tutor && terms.parentElement !== tSlot) tSlot.appendChild(terms);
+        if (!tutor && terms.parentElement !== s3) s3.appendChild(terms);
+      }
+      const total = regTotalSteps();
+      const pt = document.getElementById('reg-progress-text');
+      if (pt) pt.textContent = window.t('reg.progress', '第 {n} 步，共 {total} 步').replace('{n}', st).replace('{total}', total);
+      const pb = document.getElementById('reg-progress-bar');
+      if (pb) pb.style.width = Math.round(st / total * 100) + '%';
+      const google = regState.method === 'google';
+      const back = document.getElementById('reg-back-btn');
+      if (back) back.style.display = (st >= 3 || (st === 2 && !google)) ? '' : 'none';
+      const next = document.getElementById('reg-next-btn');
+      if (next) next.style.display = ((st === 1 && regState.method === 'id') || (tutor && (st === 2 || st === 3))) ? '' : 'none';
+      const submit = document.getElementById('reg-submit-btn');
+      if (submit) {
+        submit.style.display = st === total ? '' : 'none';
+        submit.textContent = tutor
+          ? window.t('reg.tutorSubmit', '提交導師申請')
+          : (regState.identity === 'secondary'
+            ? window.t('reg.submitSecondary', '下一步：驗證學校電郵')
+            : window.t('auth.registerSubmitBtn', '完成註冊'));
+      }
+      const loginLink = document.getElementById('reg-login-link');
+      if (loginLink) loginLink.style.display = st === 1 ? '' : 'none';
+      // 第 3 步欄位：Google 註冊時帳號 ID 移到第 3 步；中學生毋須填聯絡電郵（驗證後的學校電郵即作聯絡電郵）
+      const idWrap = document.getElementById('reg-account-id-wrap');
+      const slot = document.getElementById('reg-step3-id-slot');
+      const idFields = document.getElementById('reg-id-fields');
+      if (idWrap && slot && idFields) {
+        if (google && idWrap.parentElement !== slot) slot.appendChild(idWrap);
+        if (!google && idWrap.parentElement !== idFields) idFields.insertBefore(idWrap, idFields.firstChild);
+      }
+      const emailWrap = document.getElementById('reg-contact-email-wrap');
+      if (emailWrap) emailWrap.style.display = (!google && regState.identity !== 'secondary') ? '' : 'none';
+      document.querySelectorAll('.reg-identity-card').forEach(c => {
+        const on = c.getAttribute('data-identity') === regState.identity;
+        c.style.borderColor = on ? 'var(--brand-500)' : 'var(--brand-200)';
+        c.style.background = on ? 'var(--brand-50, #F3F6FC)' : '#fff';
+      });
+    }
+    window.regWizardReset = function() {
+      regState.method = window.__googleRegUser ? 'google' : null;
+      regState.step = window.__googleRegUser ? 2 : 1;
+      regState.identity = regIsTutor() ? 'tutor' : null;
+      if (typeof window.setRegisterAccountType === 'function') window.setRegisterAccountType(regIsTutor() ? 'tutor' : 'student');
+      window.__regOptInNudged = false;
+      const idFields = document.getElementById('reg-id-fields');
+      if (idFields) idFields.style.display = 'none';
+      const idBtn = document.getElementById('reg-method-id-btn');
+      if (idBtn) idBtn.className = 'btn btn-outline';
+      regRender();
+    };
+    window.regChooseIdMethod = function() {
+      regState.method = 'id';
+      const idFields = document.getElementById('reg-id-fields');
+      if (idFields) idFields.style.display = 'flex';
+      const idBtn = document.getElementById('reg-method-id-btn');
+      if (idBtn) idBtn.className = 'btn btn-primary';
+      regRender();
+      const idInput = document.getElementById('reg-account-id');
+      if (idInput) idInput.focus();
+    };
+    window.regGoNext = async function() {
+      // 導師註冊第 2 步（基本資料）→ 第 3 步（教學資料）
+      if (regIsTutor() && regState.step === 2) {
+        const google = regState.method === 'google';
+        if (google) {
+          const gid = (document.getElementById('reg-account-id').value || '').trim();
+          if (!/^[A-Za-z0-9_]{3,20}$/.test(gid)) { window.showToast(window.t('core.accountIdFormatInvalid', '帳號 ID 格式要是 3-20 個英文字母／數字／底線'), '⚠️'); return; }
+        }
+        if (!(document.getElementById('reg-username').value || '').trim()) { window.showToast(window.t('reg.needNickname', '請填寫暱稱'), '⚠️'); return; }
+        if (!document.getElementById('reg-birth-year').value || !document.getElementById('reg-birth-month').value) { window.showToast(window.t('core.selectBirthYearMonth', '請選擇出生年份及月份'), '⚠️'); return; }
+        const em = (document.getElementById('reg-contact-email').value || '').trim();
+        if (!google && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { window.showToast(window.t('core.invalidEmailForVerify', '請輸入一個有效的電郵地址，用來做電郵驗證'), '⚠️'); return; }
+        if (!document.getElementById('reg-tutor-gender').value) { window.showToast(window.t('reg.needGender', '請選擇性別'), '⚠️'); return; }
+        regState.step = 3;
+        regRender();
+        return;
+      }
+      // 導師註冊第 3 步（學歷及身份）→ 第 4 步（教學資料）
+      if (regIsTutor() && regState.step === 3) {
+        if (!document.getElementById('reg-tutor-edu-status').value) { window.showToast(window.t('reg.needEduStatus', '請選擇現況（就讀中／已畢業）'), '⚠️'); return; }
+        if (!(document.getElementById('reg-tutor-school').value || '').trim()) { window.showToast(window.t('reg.needTutorSchool', '請填寫就讀／畢業院校'), '⚠️'); return; }
+        if (!(document.getElementById('reg-tutor-major').value || '').trim()) { window.showToast(window.t('reg.needTutorMajor', '請填寫主修學科'), '⚠️'); return; }
+        const ig = (document.getElementById('reg-tutor-instagram').value || '').trim().replace(/^@/, '');
+        if (!/^[A-Za-z0-9._]{1,30}$/.test(ig)) { window.showToast(window.t('reg.needTutorIg', '請填寫正確的 Instagram ID（只可包含英文字母、數字、句號及底線）'), '⚠️'); return; }
+        regState.step = 4;
+        regRender();
+        return;
+      }
+      if (regState.step !== 1 || regState.method !== 'id') return;
+      const loginId = (document.getElementById('reg-account-id').value || '').trim();
+      const pw = document.getElementById('reg-password').value;
+      const pw2 = document.getElementById('reg-password-confirm').value;
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(loginId)) { window.showToast(window.t('core.accountIdFormatInvalid', '帳號 ID 格式要是 3-20 個英文字母／數字／底線'), '⚠️'); return; }
+      if (!pw || pw.length < 6) { window.showToast(window.t('reg.passwordTooShort', '密碼最少要有 6 位'), '⚠️'); return; }
+      if (pw !== pw2) { window.checkRegisterPasswordMatch(); window.showToast(window.t('core.registerPasswordMismatch', '兩次輸入的密碼不一致，請重新確認'), '⚠️'); return; }
+      const next = document.getElementById('reg-next-btn');
+      if (next) next.disabled = true;
+      try {
+        const existing = await getDoc(doc(db, 'usernames', loginId.toLowerCase()));
+        if (existing.exists()) { window.showToast(window.t('core.accountIdTaken', '這個帳號 ID 已經有人使用，請更換一個'), '⚠️'); return; }
+      } catch (e) { /* 網絡問題：留待提交時再檢查 */ }
+      finally { if (next) next.disabled = false; }
+      regState.step = 2;  // 學生：身份；導師：基本資料
+      regRender();
+    };
+    window.regChooseIdentity = function(identity) {
+      regState.identity = identity;
+      window.setRegisterAccountType(identity === 'tutor' ? 'tutor' : 'student');
+      regState.step = 3;
+      regRender();
+    };
+    window.regGoBack = function() {
+      if (regState.step > 1) regState.step--;
+      if (regState.step === 1 && regState.method === 'google') regState.step = 2;
+      regRender();
+    };
+    window.getRegIdentity = function() { return regState.identity; };
 
     // 密碼／確認密碼即時對比：打緊字嗰陣就檢查，唔使等撳咗「註冊」
     // 先知道兩次密碼唔一致（見 index.html 個 oninput 掛勾）。確認密碼
@@ -2218,7 +2455,14 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         window.showToast(window.t('core.accountIdFormatInvalid', '帳號 ID 格式要是 3-20 個英文字母／數字／底線'), '⚠️');
         return;
       }
-      if (!googleMode && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      // v1.251.0：分步驟註冊——手動檢查必填欄位（表格用 novalidate，避免瀏覽器停喺隱藏咗嘅步驟）
+      const identity = window.getRegIdentity ? window.getRegIdentity() : null;
+      if (!identity) { window.showToast(window.t('reg.chooseIdentity', '請先選擇你的身份'), '⚠️'); return; }
+      if (!username) { window.showToast(window.t('reg.needNickname', '請填寫暱稱'), '⚠️'); return; }
+      const agreeEl = document.getElementById('reg-agree-terms');
+      if (agreeEl && !agreeEl.checked) { window.showToast(window.t('reg.needAgree', '請先閱讀並同意服務條款及私隱政策'), '⚠️'); return; }
+      const needContactEmail = !googleMode && identity !== 'secondary';
+      if (needContactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
         window.showToast(window.t('core.invalidEmailForVerify', '請輸入一個有效的電郵地址，用來做電郵驗證'), '⚠️');
         return;
       }
@@ -2237,13 +2481,21 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       // v1.239.0：年級、是否中學生、學校、喜愛／討厭學科已移到註冊後的「完成個人資料」
       // 視窗（openCompleteProfileModal），註冊時只填基本資料，減少新用戶要填的欄位。
       const isSecondaryStudent = false;
+      // v1.251.0：揀「中學生」要未滿 20 歲
+      const signupSecondary = identity === 'secondary';
+      if (signupSecondary) {
+        const now = new Date();
+        let age = now.getFullYear() - birthYear;
+        if (now.getMonth() + 1 < birthMonth) age--;
+        if (age >= 20) { window.showToast(window.t('reg.secondaryTooOld', '根據出生年月，不可以選擇中學生，請返回上一步改選其他身份'), '⚠️'); return; }
+      }
 
       if (accountType === 'student') {
         // v1.249.0：未剔「接收補習資訊」→ 溫和提示一次（兩個選擇都會繼續註冊，唔會擋住）
         const optInEl = document.getElementById('reg-tutor-info-optin');
         const doRegister = (optIn) => window.registerWithFirebase(loginId, password, {
-          accountType, username, contactEmail, birthYear, birthMonth, isSecondaryStudent,
-          tutorInfoOptIn: !!optIn
+          accountType, username, contactEmail: needContactEmail ? contactEmail : '', birthYear, birthMonth, isSecondaryStudent,
+          tutorInfoOptIn: !!optIn, signupSecondary
         });
         if (optInEl && !optInEl.checked && !window.__regOptInNudged && typeof window.openModal === 'function' && document.getElementById('modal-reg-optin-nudge')) {
           window.__regOptInNudged = true;
@@ -2253,16 +2505,27 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         }
         doRegister(optInEl && optInEl.checked);
       } else {
-        const tutorBio = document.getElementById('reg-tutor-bio').value.trim();
+        // v1.253.0：導師註冊資料（學歷、Instagram、任教區域、網課）
         const tutorSubjectsRaw = document.getElementById('reg-tutor-subjects').value.trim();
-        const tutorSubjects = tutorSubjectsRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+        const tutorSubjects = tutorSubjectsRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean).slice(0, 3);
         if (tutorSubjects.length === 0) {
           window.showToast(window.t('core.selectAtLeastOneTeachSubject', '請至少填寫一個想教的科目'), '⚠️');
           return;
         }
+        const teachOnlineVal = document.getElementById('reg-tutor-online').value;
+        if (!teachOnlineVal) { window.showToast(window.t('reg.needTutorOnline', '請選擇會否教授網課'), '⚠️'); return; }
+        const tutorDistricts = (document.getElementById('reg-tutor-districts').value || '').split('、').map(s => s.trim()).filter(Boolean);
+        if (tutorDistricts.length === 0 && teachOnlineVal !== 'yes') { window.showToast(window.t('reg.needTutorDistrict', '請至少選擇一個任教區域'), '⚠️'); return; }
         window.registerWithFirebase(loginId, password, {
-          accountType, username, contactEmail, tutorBio, tutorSubjects,
-          birthYear, birthMonth, isSecondaryStudent
+          accountType, username, contactEmail, tutorSubjects,
+          birthYear, birthMonth, isSecondaryStudent,
+          tutorGender: document.getElementById('reg-tutor-gender').value,
+          tutorEduStatus: document.getElementById('reg-tutor-edu-status').value,
+          tutorSchool: document.getElementById('reg-tutor-school').value.trim(),
+          tutorMajor: document.getElementById('reg-tutor-major').value.trim(),
+          tutorInstagram: document.getElementById('reg-tutor-instagram').value.trim().replace(/^@/, ''),
+          tutorDistricts,
+          tutorTeachOnline: teachOnlineVal === 'yes'
         });
       }
     };

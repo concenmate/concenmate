@@ -327,8 +327,12 @@ function getSiteBaseUrl() {
 // v1.201.0：驗證電郵都改由伺服器寄（之前喺瀏覽器用 EmailJS SDK 寄，
 // 所以 EmailJS 後台嘅「Use Private Key」一直開唔到）。兩種信共用呢個 helper。
 const EMAILJS_VERIFY_TEMPLATE_ID = "template_nms9igc";
+// v1.251.0：EmailJS 免費計劃最多 2 個範本，所以驗證碼共用驗證範本。
+// 範本用 {{email_subject}}、{{email_message}}、{{verify_link}}、{{verify_code}}，
+// 每封信只會填連結或驗證碼其中一樣，另一樣係空字串。
+const EMAILJS_SCHOOL_CODE_TEMPLATE_ID = EMAILJS_VERIFY_TEMPLATE_ID;
 
-async function sendEmailJsServerSide(templateId, toEmail, username, link) {
+async function sendEmailJsServerSide(templateId, toEmail, username, link, extraParams) {
   const resp = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -341,6 +345,10 @@ async function sendEmailJsServerSide(templateId, toEmail, username, link) {
         to_email: toEmail,
         to_name: username || "同學",
         verify_link: link,
+        verify_code: "",
+        email_subject: "ConcenMate 電郵驗證",
+        email_message: "請點擊以下連結完成電郵驗證：",
+        ...(extraParams || {}),
       },
     }),
   });
@@ -1782,6 +1790,21 @@ exports.applyTutorRole = onCall(async (request) => {
     .map((s) => s.trim().slice(0, 20))
     .slice(0, 10);
 
+  // v1.253.0：導師註冊新增資料（舊有「我的帳戶」申請流程唔會傳，所以全部可選）
+  const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  const gender = ["male", "female"].includes(data.gender) ? data.gender : "";
+  const eduStatus = ["studying", "graduated"].includes(data.eduStatus) ? data.eduStatus : "";
+  const school = str(data.school, 60);
+  const major = str(data.major, 60);
+  const instagram = str(data.instagram, 31).replace(/^@/, "");
+  if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) {
+    throw new HttpsError("invalid-argument", "Instagram ID 格式不正確");
+  }
+  const HK_DISTRICTS = ["中西區", "灣仔區", "東區", "南區", "油尖旺區", "深水埗區", "九龍城區", "黃大仙區", "觀塘區",
+    "葵青區", "荃灣區", "屯門區", "元朗區", "北區", "大埔區", "沙田區", "西貢區", "離島區"];
+  const districts = Array.isArray(data.districts) ? [...new Set(data.districts.filter((d) => HK_DISTRICTS.includes(d)))] : [];
+  const teachOnline = data.teachOnline === true;
+
   if (!displayName) {
     throw new HttpsError("invalid-argument", "請填寫顯示名稱");
   }
@@ -1816,6 +1839,14 @@ exports.applyTutorRole = onCall(async (request) => {
       bio,
       subjectsIntended,
       contactInfo,
+      gender,
+      eduStatus,
+      school,
+      major,
+      instagram,
+      instagramVerified: false,
+      districts,
+      teachOnline,
       status: "pending",
       rejectionReason: null,
       submittedAt: Date.now(),
@@ -1870,6 +1901,13 @@ exports.approveTutorApplication = onCall(async (request) => {
       bio: app.bio || "",
       subjectsIntended: app.subjectsIntended || [],
       contactInfo: app.contactInfo || "",
+      // v1.253.0：Instagram ID 只供管理員核實身份，唔放入公開導師資料
+      gender: app.gender || "",
+      eduStatus: app.eduStatus || "",
+      school: app.school || "",
+      major: app.major || "",
+      districts: app.districts || [],
+      teachOnline: app.teachOnline === true,
       payoutName: "",
       payoutNote: "",
       status: "active",
@@ -3539,7 +3577,10 @@ const JUNIOR_GRADES = ["中一 (S1)", "中二 (S2)", "中三 (S3)"];
 const SENIOR_GRADES = ["中四 (S4)", "中五 (S5)", "中六 (S6 DSE)"];
 function isJuniorSecondary(d) {
   const g = (d && d.grade) || "";
-  return JUNIOR_GRADES.includes(g) || (!!d && d.isSecondaryStudent === true && !SENIOR_GRADES.includes(g));
+  if (JUNIOR_GRADES.includes(g) || (!!d && d.isSecondaryStudent === true && !SENIOR_GRADES.includes(g))) return true;
+  // v1.251.0：未滿 16 歲（按出生年月）一律當初中處理，不論選擇甚麼身份（導師帳戶除外）
+  const age = userAgeYears(d);
+  return !!d && d.accountType !== "tutor" && age != null && age < 16;
 }
 function canUseRoomPool(d, pool) {
   if (pool === "secondary") return isSecondaryEligible(d);
@@ -3571,7 +3612,10 @@ exports.confirmEducation = onCall(async (request) => {
     if (age == null || age >= 20) throw new HttpsError("failed-precondition", "根據帳戶登記的出生年月，不可以選擇中學生");
   }
   const year = currentSchoolYearHK();
-  await ref.update({ isSecondaryStudent: isSecondary, educationConfirmedYear: year, educationConfirmedAt: Date.now() });
+  const upd = { isSecondaryStudent: isSecondary, educationConfirmedYear: year, educationConfirmedAt: Date.now() };
+  // v1.251.0：註冊時揀咗中學生但改為「我不是中學生」→ 毋須再完成學校電郵驗證
+  if (!isSecondary) upd.signupVerifyRequired = admin.firestore.FieldValue.delete();
+  await ref.update(upd);
   return { ok: true, educationConfirmedYear: year };
 });
 
@@ -3669,7 +3713,10 @@ exports.requestSchoolEmailVerification = onCall({ secrets: [EMAILJS_PRIVATE_KEY]
   await db.doc(`schoolEmailTokens/${token}`).set({ uid, email, domain, createdAt: Date.now(), expiresAt: Date.now() + 24 * 3600 * 1000 });
   const link = `${getSiteBaseUrl()}#verify-school=${token}`;
   try {
-    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, email, u.username, link);
+    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, email, u.username, link, {
+      email_subject: "ConcenMate 學校電郵驗證",
+      email_message: "請點擊以下連結完成學校電郵驗證（24 小時內有效）：",
+    });
   } catch (e) {
     console.error("寄學校電郵驗證失敗:", e);
     throw new HttpsError("internal", "暫時未能寄出驗證電郵，請稍後再試");
@@ -3723,6 +3770,124 @@ exports.verifySchoolEmailToken = onCall(async (request) => {
   }
   await batch.commit();
   return { ok: true, status, uid: t.uid };
+});
+
+// ===================== v1.251.0：學校電郵 6 位數字驗證碼 =====================
+// 取代驗證連結：學生喺同一頁輸入驗證碼即可完成，唔使離開網站。
+// 驗證碼只存雜湊值，10 分鐘內有效，最多試 5 次；每 60 秒最多寄一次、每日最多 5 次。
+function schoolCodeHash(uid, code) {
+  return crypto.createHash("sha256").update(`${uid}:${code}`).digest("hex");
+}
+exports.requestSchoolEmailCode = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
+  const email = String((request.data && request.data.email) || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) throw new HttpsError("invalid-argument", "請輸入有效的電郵地址");
+  const domain = email.split("@")[1];
+  if (!schoolEmailDomainOk(domain)) {
+    throw new HttpsError("failed-precondition", "請使用學校派發的中學電郵（以 .edu.hk 結尾；大專院校電郵不適用）");
+  }
+  const userRef = db.doc(`users/${uid}`);
+  const codeRef = db.doc(`schoolEmailCodes/${uid}`);
+  const [userSnap, domainSnap, indexSnap, codeSnap] = await Promise.all([
+    userRef.get(),
+    db.doc(`schoolEmailDomains/${domainDocId(domain)}`).get(),
+    db.doc(`schoolEmailIndex/${hashEmail(email)}`).get(),
+    codeRef.get(),
+  ]);
+  if (!userSnap.exists) throw new HttpsError("not-found", "找不到這個帳戶");
+  const u = userSnap.data();
+  if (u.accountType === "tutor") throw new HttpsError("failed-precondition", "導師帳戶不適用");
+  if (u.isSecondaryStudent !== true) throw new HttpsError("failed-precondition", "請先在「我的帳戶」把學歷設為中學生");
+  const age = userAgeYears(u);
+  if (age == null || age >= 20) throw new HttpsError("failed-precondition", "根據帳戶登記的出生年月，不可以登記為中學生帳戶");
+  if (domainSnap.exists && domainSnap.data().status === "rejected") {
+    throw new HttpsError("failed-precondition", "此電郵域名不屬於中學，請使用學校派發的學生電郵");
+  }
+  if (indexSnap.exists && indexSnap.data().uid !== uid) {
+    throw new HttpsError("already-exists", "此學校電郵已用於另一個帳戶");
+  }
+  if (codeSnap.exists && Date.now() - (codeSnap.data().sentAt || 0) < 60 * 1000) {
+    throw new HttpsError("resource-exhausted", "請等候 60 秒後再重新寄出驗證碼");
+  }
+  await checkRateLimit(`schoolEmail_${uid}`, 5, 24 * 60 * 60 * 1000);
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  await codeRef.set({ codeHash: schoolCodeHash(uid, code), email, domain, sentAt: Date.now(), expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 });
+  try {
+    await sendEmailJsServerSide(EMAILJS_SCHOOL_CODE_TEMPLATE_ID, email, u.username, "", {
+      verify_code: code,
+      email_subject: "ConcenMate 學校電郵驗證碼",
+      email_message: "你的學校電郵驗證碼如下（10 分鐘內有效）：",
+    });
+  } catch (e) {
+    console.error("寄學校電郵驗證碼失敗:", e);
+    await codeRef.delete().catch(() => {});
+    throw new HttpsError("internal", "暫時未能寄出驗證碼，請稍後再試");
+  }
+  await userRef.update({ schoolEmailPending: email, schoolEmailRequestedAt: Date.now() });
+  return { ok: true };
+});
+
+exports.verifySchoolEmailCode = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
+  const code = String((request.data && request.data.code) || "").trim();
+  if (!/^[0-9]{6}$/.test(code)) throw new HttpsError("invalid-argument", "請輸入 6 位數字驗證碼");
+  const codeRef = db.doc(`schoolEmailCodes/${uid}`);
+  const t = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(codeRef);
+    if (!snap.exists) throw new HttpsError("failed-precondition", "驗證碼已失效，請重新寄出");
+    const c = snap.data();
+    if (Date.now() > c.expiresAt || (c.attempts || 0) >= 5) {
+      tx.delete(codeRef);
+      throw new HttpsError("failed-precondition", "驗證碼已失效，請重新寄出");
+    }
+    if (c.codeHash !== schoolCodeHash(uid, code)) {
+      tx.update(codeRef, { attempts: (c.attempts || 0) + 1 });
+      return null;
+    }
+    tx.delete(codeRef);
+    return c;
+  });
+  if (!t) throw new HttpsError("invalid-argument", "驗證碼不正確，請再試一次");
+  const userRef = db.doc(`users/${uid}`);
+  const indexRef = db.doc(`schoolEmailIndex/${hashEmail(t.email)}`);
+  const domainRef = db.doc(`schoolEmailDomains/${domainDocId(t.domain)}`);
+  const [userSnap, indexSnap, domainSnap] = await Promise.all([userRef.get(), indexRef.get(), domainRef.get()]);
+  if (!userSnap.exists) throw new HttpsError("not-found", "找不到這個帳戶");
+  if (indexSnap.exists && indexSnap.data().uid !== uid) throw new HttpsError("already-exists", "此學校電郵已用於另一個帳戶");
+  const u = userSnap.data();
+  const dStatus = domainSnap.exists ? domainSnap.data().status : null;
+  if (dStatus === "rejected") {
+    await userRef.update({ schoolEmailStatus: "rejected", schoolEmailPending: admin.firestore.FieldValue.delete() });
+    throw new HttpsError("failed-precondition", "此電郵域名不屬於中學，請使用學校派發的學生電郵");
+  }
+  const status = dStatus === "approved" ? "verified" : "pendingDomain";
+  const batch = db.batch();
+  if (u.schoolEmail && u.schoolEmail !== t.email) batch.delete(db.doc(`schoolEmailIndex/${hashEmail(u.schoolEmail)}`));
+  batch.set(indexRef, { uid, at: Date.now() });
+  const upd = {
+    schoolEmail: t.email,
+    schoolEmailDomain: t.domain,
+    schoolEmailStatus: status,
+    schoolEmailVerifiedAt: Date.now(),
+    schoolEmailPending: admin.firestore.FieldValue.delete(),
+    signupVerifyRequired: admin.firestore.FieldValue.delete(),
+  };
+  // 中學生註冊時毋須另填聯絡電郵：已驗證的學校電郵即作聯絡電郵（用於重設密碼）
+  if (!u.contactEmail) { upd.contactEmail = t.email; upd.emailVerified = true; }
+  batch.update(userRef, upd);
+  if (status === "pendingDomain") {
+    batch.set(domainRef, {
+      domain: t.domain,
+      status: "pending",
+      firstSeenAt: domainSnap.exists ? (domainSnap.data().firstSeenAt || Date.now()) : Date.now(),
+      sampleSchools: admin.firestore.FieldValue.arrayUnion(String(u.school || "（未填學校）").slice(0, 60)),
+      pendingCount: admin.firestore.FieldValue.increment(1),
+    }, { merge: true });
+  }
+  await batch.commit();
+  return { ok: true, status, contactEmailSet: !u.contactEmail };
 });
 
 // 管理員確認／拒絕學校電郵域名（批准後，同一域名正在等候的學生即時通過）
@@ -3998,6 +4163,7 @@ exports.deleteMyAccount = onCall({ timeoutSeconds: 300, memory: "512MiB", secret
   // 9. 其他個人資料
   await safe("其他", async () => {
     if (u.schoolEmail) await db.doc(`schoolEmailIndex/${hashEmail(u.schoolEmail)}`).delete().catch(() => {});
+    await db.doc(`schoolEmailCodes/${uid}`).delete().catch(() => {});
     if (u.loginId) await db.doc(`usernames/${String(u.loginId).toLowerCase()}`).delete().catch(() => {});
     await db.doc(`presence/${uid}`).delete().catch(() => {});
     await db.doc(`streamWatch/${uid}`).delete().catch(() => {});

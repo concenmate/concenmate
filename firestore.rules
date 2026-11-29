@@ -108,7 +108,14 @@ function viewerRoomPool(database) {
 // 公開溫習室：中四或以上及其他用戶；中一至中三（或自稱中學生但年級不是中四至中六）不可使用。
 function isJuniorData(d) {
   return d.get('grade', '') in ['中一 (S1)', '中二 (S2)', '中三 (S3)'] ||
-    (d.get('isSecondaryStudent', false) == true && !(d.get('grade', '') in ['中四 (S4)', '中五 (S5)', '中六 (S6 DSE)']));
+    (d.get('isSecondaryStudent', false) == true && !(d.get('grade', '') in ['中四 (S4)', '中五 (S5)', '中六 (S6 DSE)'])) ||
+    isUnder16Data(d);
+}
+// v1.251.0：未滿 16 歲（按出生年月）一律當初中，不論選擇甚麼身份（導師帳戶除外）
+function isUnder16Data(d) {
+  return d.get('accountType', '') != 'tutor' &&
+    d.get('birthYear', null) is int && d.get('birthMonth', null) is int &&
+    (request.time.year() - d.birthYear - (request.time.month() < d.birthMonth ? 1 : 0)) < 16;
 }
 function canUseRoomPool(database, pool) {
   let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
@@ -290,8 +297,10 @@ function newUserProfileOk(database, uid) {
       'username', 'school', 'district', 'grade', 'favSubjects', 'dislikeSubjects',
       'birthYear', 'birthMonth', 'isSecondaryStudent', 'accountType',
       'hours', 'points', 'exp', 'createdAt', 'educationConfirmedYear',
-      'tutorInfoOptIn', 'tutorInfoOptInAt'
+      'tutorInfoOptIn', 'tutorInfoOptInAt', 'signupVerifyRequired'
     ]) &&
+    // v1.251.0：揀咗中學生的新帳戶，要完成學校電郵驗證先可以使用（由伺服器清除）
+    (!('signupVerifyRequired' in d) || d.signupVerifyRequired == true) &&
     // v1.249.0：註冊時的補習資訊同意（bool＋伺服器時間前後 10 分鐘）
     (!('tutorInfoOptIn' in d) || (d.tutorInfoOptIn is bool && d.tutorInfoOptInAt is int &&
       d.tutorInfoOptInAt > request.time.toMillis() - 600000 && d.tutorInfoOptInAt < request.time.toMillis() + 600000)) &&
