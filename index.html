@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.258.0"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.259.1"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -3018,13 +3018,122 @@
             <h2 data-i18n="nav.tutorProfile" style="font-size:18px; font-weight:bold;">導師檔案</h2>
             <p data-i18n="tutorProf.headerHint" style="font-size:13px; color:#3F5585; margin-top:4px;">學生會在導師名錄看到這些資料</p>
           </div>
-          <div class="card" id="tutor-profile-panel"></div>
+          <!-- v1.259.0：導師檔案重新排版——左邊分組填寫，右邊即時預覽 -->
+          <style>
+            .tp-grid { display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:16px; align-items:start; }
+            .tp-main { display:flex; flex-direction:column; gap:0; min-width:0; }
+            .tp-side { display:flex; flex-direction:column; position:sticky; top:12px; }
+            .tp-sec-title { font-size:15px; font-weight:800; color:var(--brand-800); }
+            .tp-sec-hint { font-size:12px; color:#7A8499; margin-top:2px; }
+            .tp-sec-body { display:flex; flex-direction:column; gap:14px; margin-top:12px; }
+            .tp-label { font-size:13px; font-weight:bold; color:#4A5670; display:block; margin-bottom:4px; }
+            .tp-hint { font-size:12px; color:#7A8499; margin-top:4px; line-height:1.6; }
+            .tp-count { font-size:12px; color:#9AA3B5; }
+            .tp-pill { display:inline-block; font-weight:normal; font-size:12px; margin-left:6px; padding:1px 9px; border-radius:99px; }
+            .tp-pill.ok { background:var(--brand-100); color:var(--brand-700); }
+            .tp-pill.wait { background:#FBEAEA; color:#8a2f2f; }
+            .tp-seg { display:inline-flex; background:var(--brand-100); border-radius:10px; padding:3px; gap:3px; }
+            .tp-seg button { border:none; background:none; padding:7px 22px; border-radius:8px; font-size:14px; color:#5A6A8A; cursor:pointer; font-family:inherit; }
+            .tp-seg button.active { background:#fff; color:var(--brand-800); font-weight:700; box-shadow:0 1px 3px rgba(41,57,92,0.12); }
+            .tp-prefix-wrap { position:relative; }
+            .tp-prefix { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#8A93A6; font-size:15px; pointer-events:none; }
+            .tp-prefix-wrap .input-field { padding-left:28px; }
+            .tp-check { display:flex; align-items:flex-start; gap:8px; margin-top:10px; font-size:13px; color:#444; cursor:pointer; }
+            .tp-check input { width:16px; height:16px; margin-top:2px; }
+            .tp-preview-card { border:1px solid var(--brand-200); }
+            .tp-pv-head { display:flex; gap:12px; align-items:center; margin-top:12px; }
+            .tp-pv-avatar { width:56px; height:56px; border-radius:50%; background:var(--brand-500); color:#fff; font-size:22px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; }
+            .tp-pv-name { font-size:17px; font-weight:800; color:var(--brand-800); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+            .tp-pv-sub { font-size:12px; color:#6B7894; margin-top:3px; }
+            .tp-pv-tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:10px; }
+            .tp-pv-bio { font-size:13px; color:#4A5670; line-height:1.7; margin-top:10px; white-space:pre-wrap; max-height:110px; overflow:hidden; }
+            .tp-pv-rows { margin-top:12px; border-top:1px solid #EEF1F6; }
+            .tp-pv-row { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid #EEF1F6; font-size:13px; }
+            .tp-pv-row span { color:#7A8499; flex-shrink:0; }
+            .tp-pv-row b { color:var(--brand-800); font-weight:600; text-align:right; word-break:break-all; }
+            .tp-actions { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+            .tp-actions .btn { width:100%; justify-content:center; }
+            .tp-fixed-row { display:flex; justify-content:space-between; gap:10px; font-size:13px; padding:8px 0; border-bottom:1px solid #EEF1F6; }
+            .tp-fixed-row span { color:#7A8499; flex-shrink:0; }
+            .tp-fixed-row b { color:#4A5670; font-weight:600; text-align:right; }
+            @media (max-width: 900px) {
+              .tp-grid { grid-template-columns:1fr; }
+              .tp-side { position:static; }
+            }
+          </style>
+          <div id="tutor-profile-panel"></div>
         </section>
 
         <section id="tab-tutor-materials" class="tab-content">
-          <div class="card" style="background: linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C;">
-            <h2 data-i18n="nav.tutorMaterials" style="font-size:18px; font-weight:bold;">管理教材</h2>
-            <p data-i18n="html.s13" style="font-size:13px; color:#3F5585; margin-top:4px;">管理您的科目、課題分類，以及上架給學生購買的 PDF 筆記</p>
+          <!-- v1.259.0：管理教材重新排版——頁首加數據列；科目做分頁列，課題放左邊欄，教材放右邊 -->
+          <style>
+            .tm-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; background:linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C; }
+            .tm-stats { display:flex; gap:10px; flex-wrap:wrap; }
+            .tm-stat { background:rgba(255,255,255,0.72); border-radius:12px; padding:8px 14px; min-width:92px; }
+            .tm-stat-num { font-size:20px; font-weight:800; color:var(--brand-800); line-height:1.2; }
+            .tm-stat-label { font-size:12px; color:#5A6A8A; margin-top:2px; }
+            .tm-shell { padding:0 !important; overflow:hidden; }
+            .tm-subject-bar { display:flex; align-items:center; gap:12px; padding:14px 18px 0; border-bottom:1px solid var(--brand-200); flex-wrap:wrap; }
+            .tm-label { font-size:12px; font-weight:700; color:#7A8499; letter-spacing:0.5px; padding-bottom:12px; }
+            .tm-subject-tabs { display:flex; gap:4px; flex:1; flex-wrap:wrap; min-width:0; }
+            .tm-subject-tab { white-space:nowrap; flex-shrink:0; background:none; border:none; border-bottom:3px solid transparent; padding:6px 12px 10px; font-size:14px; font-weight:600; color:#6B7894; cursor:pointer; font-family:inherit; }
+            .tm-subject-tab:hover { color:var(--brand-700); }
+            .tm-subject-tab.active { color:var(--brand-800); border-bottom-color:var(--brand-500); }
+            .tm-subject-actions { display:flex; gap:8px; align-items:center; padding-bottom:10px; }
+            .tm-btn-sm { font-size:13px !important; padding:6px 12px !important; }
+            .tm-link-danger { background:none; border:none; color:#B4554B; font-size:12px; cursor:pointer; padding:4px 6px; font-family:inherit; }
+            .tm-link-danger:hover { text-decoration:underline; }
+            .tm-body { display:grid; grid-template-columns:220px 1fr; min-height:320px; }
+            .tm-topics { border-right:1px solid var(--brand-200); background:var(--brand-50); padding:14px 12px; }
+            .tm-col-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+            .tm-col-title { font-size:12px; font-weight:700; color:#7A8499; letter-spacing:0.5px; }
+            .tm-add-topic { background:none; border:1px dashed var(--brand-300); color:var(--brand-600); border-radius:8px; font-size:12px; padding:4px 8px; cursor:pointer; font-family:inherit; }
+            .tm-add-topic:hover { background:#fff; }
+            .tm-topic-list { display:flex; flex-direction:column; gap:4px; }
+            .tm-topic-item { text-align:left; background:none; border:none; border-left:3px solid transparent; border-radius:0 8px 8px 0; padding:9px 10px; font-size:14px; color:#4A5670; cursor:pointer; font-family:inherit; }
+            .tm-topic-item:hover { background:#fff; }
+            .tm-topic-item.active { background:#fff; border-left-color:var(--brand-500); color:var(--brand-800); font-weight:700; box-shadow:0 1px 3px rgba(41,57,92,0.08); }
+            .tm-notes { padding:16px 18px; min-width:0; }
+            .tm-notes-title { font-size:17px; font-weight:800; color:var(--brand-800); }
+            .tm-notes-sub { font-size:12px; color:#7A8499; margin-top:2px; }
+            .tm-placeholder { padding:40px 20px; text-align:center; color:#8A93A6; font-size:14px; }
+            .tm-note-card { border:1px solid var(--brand-200); border-radius:12px; background:#fff; overflow:hidden; display:flex; flex-direction:column; }
+            .tm-note-card:hover { box-shadow:0 4px 14px rgba(41,57,92,0.10); }
+            .tm-note-thumb { position:relative; width:100%; aspect-ratio:4/3; background:#EEF3FA; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+            .tm-note-pill { position:absolute; top:8px; left:8px; font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:#fff; color:#6B7894; box-shadow:0 1px 3px rgba(0,0,0,0.12); }
+            .tm-note-pill.published { background:var(--brand-500); color:#fff; }
+            .tm-note-pill.awaiting_preview_selection { background:#F4E3B5; color:#7A5A12; }
+            .tm-note-pill.delisted, .tm-note-pill.removed { background:#F3DCD9; color:#8A2F2F; }
+            .tm-note-drag { position:absolute; top:6px; right:8px; color:#9AA3B5; font-size:16px; }
+            .tm-note-body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:4px; flex:1; }
+            .tm-note-title { font-weight:700; font-size:14px; color:var(--brand-800); }
+            .tm-note-desc { font-size:12px; color:#7A8499; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+            .tm-note-row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:2px; }
+            .tm-note-price { font-size:16px; font-weight:800; color:var(--brand-600); }
+            .tm-note-meta { font-size:12px; color:#8A93A6; }
+            .tm-note-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid #EEF1F6; }
+            .tm-note-actions .btn { font-size:12px; padding:4px 8px; }
+            @media (max-width: 760px) {
+              .tm-body { grid-template-columns:1fr; }
+              .tm-topics { border-right:none; border-bottom:1px solid var(--brand-200); }
+              .tm-topic-list { flex-direction:row; flex-wrap:wrap; }
+              .tm-topic-item { border-left:none; border-bottom:3px solid transparent; border-radius:8px 8px 0 0; }
+              .tm-topic-item.active { border-bottom-color:var(--brand-500); }
+              .tm-subject-bar { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:4px; padding:12px 14px 0; }
+              .tm-label { padding-bottom:0; }
+              .tm-subject-tabs { flex-wrap:nowrap; overflow-x:auto; }
+              .tm-subject-actions { justify-content:flex-end; }
+              .tm-stats { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+              .tm-note-thumb { aspect-ratio:auto; height:150px; }
+              .tm-notes { padding:14px; }
+            }
+          </style>
+          <div class="card tm-head">
+            <div>
+              <h2 data-i18n="nav.tutorMaterials" style="font-size:18px; font-weight:bold;">管理教材</h2>
+              <p data-i18n="html.s13" style="font-size:13px; color:#3F5585; margin-top:4px;">管理您的科目、課題分類，以及上架給學生購買的 PDF 筆記</p>
+            </div>
+            <div id="tutor-mat-stats" class="tm-stats"></div>
           </div>
 
           <!-- 未批核／被拒嗰陣顯示（role !== 'tutor'），內容由
@@ -3033,35 +3142,39 @@
 
           <!-- 已批核（role === 'tutor'）先顯示嘅正式管理介面 -->
           <div id="tutor-materials-approved-panel" style="display:none;">
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 data-i18n="html.s14" style="font-size:15px; font-weight:bold; color:var(--brand-800);">我的科目</h3>
-                <div style="display:flex; gap:6px;">
-                  <button data-i18n="html.s15" class="btn btn-outline" type="button" style="font-size:12px; padding:5px 9px; color:#c0392b; border-color:#e0b0b0;" onclick="window.deleteTutorSubject(window.getSelectedTutorSubjectId())">刪除目前科目</button>
-                  <button data-i18n="html.s16" class="btn btn-outline" type="button" style="font-size:13px; padding:5px 10px;" onclick="window.openTutorAddSubjectModal()">＋ 新增科目</button>
+            <div class="card tm-shell">
+              <div class="tm-subject-bar">
+                <div class="tm-label" data-i18n="html.s14">我的科目</div>
+                <div id="tutor-subject-tabs" class="tm-subject-tabs"></div>
+                <div class="tm-subject-actions">
+                  <button data-i18n="html.s15" class="tm-link-danger" type="button" onclick="window.deleteTutorSubject(window.getSelectedTutorSubjectId())">刪除目前科目</button>
+                  <button data-i18n="html.s16" class="btn btn-outline tm-btn-sm" type="button" onclick="window.openTutorAddSubjectModal()">＋ 新增科目</button>
                 </div>
               </div>
-              <div id="tutor-subject-tabs" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-            </div>
-
-            <div class="card" id="tutor-topics-card" style="display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 data-i18n="html.s17" style="font-size:15px; font-weight:bold; color:var(--brand-800);">課題</h3>
-                <div style="display:flex; gap:6px;">
-                  <button data-i18n="html.s18" class="btn btn-outline" type="button" style="font-size:12px; padding:5px 9px; color:#c0392b; border-color:#e0b0b0;" onclick="window.deleteTutorTopic(window.getSelectedTutorTopicId())">刪除目前課題</button>
-                  <button data-i18n="html.s19" class="btn btn-outline" type="button" style="font-size:13px; padding:5px 10px;" onclick="window.promptCreateTutorTopic()">＋ 新增課題</button>
+              <div class="tm-body">
+                <div id="tutor-topics-card" class="tm-topics" style="display:none;">
+                  <div class="tm-col-head">
+                    <span class="tm-col-title" data-i18n="html.s17">課題</span>
+                    <button data-i18n="html.s19" class="tm-add-topic" type="button" onclick="window.promptCreateTutorTopic()">＋ 新增課題</button>
+                  </div>
+                  <div id="tutor-topic-tabs" class="tm-topic-list"></div>
+                </div>
+                <div id="tutor-notes-placeholder" class="tm-placeholder" style="display:none;"></div>
+                <div id="tutor-notes-card" class="tm-notes" style="display:none;">
+                  <div class="tm-col-head">
+                    <div style="min-width:0;">
+                      <div id="tutor-notes-heading" class="tm-notes-title"></div>
+                      <div id="tutor-notes-count" class="tm-notes-sub"></div>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+                      <button data-i18n="tutorMat.deleteTopic" class="tm-link-danger" type="button" onclick="window.deleteTutorTopic(window.getSelectedTutorTopicId())">刪除此課題</button>
+                      <button data-i18n="html.s21" class="btn btn-primary tm-btn-sm" type="button" onclick="window.openTutorNoteUploadForm()">上傳教材</button>
+                    </div>
+                  </div>
+                  <div id="tutor-note-upload-panel" style="display:none; background:var(--brand-50); border:1px solid var(--brand-200); border-radius:10px; padding:12px; margin-bottom:12px;"></div>
+                  <div id="tutor-notes-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px;"></div>
                 </div>
               </div>
-              <div id="tutor-topic-tabs" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-            </div>
-
-            <div class="card" id="tutor-notes-card" style="display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 data-i18n="html.s20" style="font-size:15px; font-weight:bold; color:var(--brand-800);">教材</h3>
-                <button data-i18n="html.s21" class="btn btn-primary" type="button" style="font-size:13px; padding:5px 10px;" onclick="window.openTutorNoteUploadForm()">上傳教材</button>
-              </div>
-              <div id="tutor-note-upload-panel" style="display:none; background:var(--brand-50); border:1px solid var(--brand-200); border-radius:10px; padding:12px; margin-bottom:12px;"></div>
-              <div id="tutor-notes-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px;"></div>
             </div>
           </div>
         </section>
@@ -3741,7 +3854,7 @@
   <div class="modal-backdrop" id="modal-privacy-policy" style="display:none; align-items:flex-start; padding-top:40px;">
     <div class="modal-box" style="max-width:640px; max-height:85vh; overflow-y:auto;">
       <h3 data-i18n="landing.footerPrivacy" style="font-size:17px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">私隱政策</h3>
-      <p data-i18n="legal.privacyDates" style="font-size:12px; color:#999; margin-bottom:14px;">生效日期：2026 年 9 月 1 日　最後更新日期：2026 年 11 月 29 日</p>
+      <p data-i18n="legal.privacyDates" style="font-size:12px; color:#999; margin-bottom:14px;">生效日期：2026 年 9 月 1 日　最後更新日期：2026 年 11 月 30 日</p>
       <!-- 同上面modal-terms一樣，內容可以由Admin後台「條款內容」分頁
            編輯，未編輯之前保持顯示下面呢份寫死嘅繁體中文版本做預設。 -->
       <div id="privacy-content-body" style="font-size:13px; color:#444; line-height:1.8;">
@@ -3757,7 +3870,7 @@
         <p>註冊帳戶時，閣下必須提供登入識別碼、電郵地址、密碼及顯示名稱；如未能提供，本公司將無法為閣下開設帳戶。出生年月、學歷、年級、學校、地區及科目等資料屬自願提供，惟本服務部分功能須按閣下之年齡或學歷決定使用資格，包括中學生溫習室、公開溫習室、直播功能及學校排行榜。如閣下未有提供該等資料，或所提供之學生身份未經核實，閣下可能無法使用相關功能。申請成為導師時，閣下必須提供第二條第（十四）項所載之導師申請資料；如未能提供，本公司將無法處理閣下之導師申請。</p>
         <p style="font-weight:bold; margin-top:14px;">第四條　收集資料之目的</p>
         <p>本公司收集及處理閣下之個人資料，僅限於下列目的：<br>（一）提供及維持本服務之核心功能，包括帳戶登入、溫習室運作、學習進度追蹤、排行榜及社交互動功能；<br>（二）按閣下之年齡及學歷決定閣下可使用之溫習室及功能，以保障未成年使用者之安全；<br>（三）維護帳戶安全及防止濫用行為，包括偵測異常操作、審查上載之相片、處理舉報事宜，以及執行本公司服務條款所載之違規處理；<br>（四）發送電郵驗證、學校電郵驗證及重設密碼訊息（詳見第七條），以及發送閣下已選擇接收之推送通知；<br>（五）分析及改善本服務之功能與使用體驗，以及偵測及修正程式錯誤；<br>（六）審批導師申請及核實導師身份，包括經 Instagram 向申請人傳送確認訊息。<br>直接促銷：本公司只會在取得閣下同意後，方會將閣下之個人資料用於直接促銷。如閣下於「我的帳戶」勾選「我願意接收補習導師及補習社的資訊」，本公司會使用閣下之地區、年級及科目，在本服務內向閣下提供經本公司審核之補習導師、補習社及學習資源之資訊。閣下可於註冊時或日後於「我的帳戶」選擇是否同意。本公司不會將閣下之個人資料提供予任何補習導師、補習社或其他第三方作直接促銷之用。閣下可隨時於「我的帳戶」取消勾選，或透過第十二條所載之聯絡方式通知本公司；本公司其後將停止將閣下之個人資料用於直接促銷，閣下無須支付任何費用。除上述情況外，本公司不會將閣下之個人資料用於任何其他直接促銷。</p>
-        <p>廣告：本服務或會在部分頁面（例如溫習排行榜）顯示標明為「廣告」之補習服務廣告。此類廣告按該頁面所顯示之內容（例如所顯示之地區）選取，不會使用閣下之個人資料選取，本公司亦不會將閣下之個人資料提供予廣告客戶。廣告點擊次數只作整體統計，不會記錄點擊者身份。</p>
+        <p>廣告：本服務或會在部分頁面（例如溫習排行榜、教材中心及溫習室大廳）顯示標明為「廣告」之補習服務廣告。此類廣告一般按該頁面所顯示之內容（例如所顯示之地區）選取；只有在閣下選擇同意接收補習資訊後，本服務方會按閣下學校所在地區選取地區廣告，閣下可隨時於「我的帳戶」取消同意。本公司不會將閣下之個人資料提供予廣告客戶。廣告之曝光及點擊次數只作整體統計，不會記錄瀏覽或點擊者身份。</p>
         <p style="font-weight:bold; margin-top:14px;">第五條　向其他使用者公開之資料</p>
         <p>為提供社交功能，下列資料會向本服務之其他使用者公開：閣下之顯示名稱、公開 ID、頭像、年級、喜愛及不喜愛之科目、累積溫習時數、經驗值、等級、帳戶類型，以及粉絲及追蹤人數。閣下之學校於個人檔案中只向閣下之好友顯示；惟如閣下已填寫學校，閣下之顯示名稱、頭像、年級及溫習時數會出現於所屬學校及地區之溫習排行榜，因此其他使用者可從排行榜得知閣下所屬之學校及地區。閣下之溫習相片預設只向閣下本人及閣下之好友顯示；如閣下於「我的帳戶」中將溫習相片設定為公開，則所有已登入之使用者均可查看。閣下於疑難解答區發佈之提問、回答及所附相片，會向所有已登入之使用者公開。</p>
         <p>閣下之登入識別碼、電郵地址、聯絡電郵、出生年月及學校電郵不會向其他使用者公開。</p>
@@ -4911,14 +5024,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.258.0"></script>
+  <script src="js/i18n.js?v=1.259.1"></script>
 
-  <script src="js/app-features.js?v=1.258.0"></script>
+  <script src="js/app-features.js?v=1.259.1"></script>
 
-  <script type="module" src="js/app-core.js?v=1.258.0"></script>
+  <script type="module" src="js/app-core.js?v=1.259.1"></script>
 
-  <script src="js/room-video.js?v=1.258.0"></script>
-  <script src="js/stream.js?v=1.258.0"></script>
+  <script src="js/room-video.js?v=1.259.1"></script>
+  <script src="js/stream.js?v=1.259.1"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5197,7 +5310,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.258.0"></script>
+  <script src="js/site-config.js?v=1.259.1"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5224,7 +5337,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.258.0"></script>
+  <script src="js/tutor-panel.js?v=1.259.1"></script>
 
 </body>
 </html>

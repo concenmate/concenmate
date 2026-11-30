@@ -236,7 +236,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         return;
       }
 
-      roomsListEl.innerHTML = filtered.map(({ id: roomId, room, createdAtMs, isMyRoom }) => `
+      // v1.259.0：大廳房間列表中間插入廣告格（第 4 間房之後，之後每 8 間一格）
+      const adPos = typeof window.adSlotPositions === 'function' ? window.adSlotPositions(filtered.length, 4, 8) : [];
+      roomsListEl.innerHTML = filtered.map(({ id: roomId, room, createdAtMs, isMyRoom }, idx) => `
         <div class="room-item-card">
           <div>
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
@@ -255,7 +257,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
             ${isMyRoom ? `<button class="btn btn-red" style="font-size:13px; padding:6px;" onclick="deleteRoomQuick('${roomId}')">${window.t('room.deleteRoom', '刪除')}</button>` : ''}
           </div>
         </div>
-      `).join('');
+      ` + (adPos.includes(idx + 1) ? '<div class="room-item-card cm-ad-slot" data-placement="roomLobby" style="display:none;"></div>' : '')).join('');
+      if (adPos.length && typeof window.fillAdSlots === 'function') window.fillAdSlots(roomsListEl);
     }
 
     let unsubscribeRooms = null;

@@ -3377,6 +3377,7 @@
     // 分區排行榜 → 揀選中的地區；校內排行榜 → 該校所在地區；學校總排行榜 → 全港廣告。
     // 廣告由超級管理員喺後台上載（tutorAds 集合）；總開關 admin_config/navVisibility.adsEnabled。
     let tutorAdsCache = null, tutorAdsCacheAt = 0;
+    const tutorAdViewCounted = new Set();
     async function loadActiveTutorAds() {
       if (tutorAdsCache && Date.now() - tutorAdsCacheAt < 10 * 60 * 1000) return tutorAdsCache;
       const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAds'), window.fs.where('active', '==', true)));
@@ -3389,34 +3390,52 @@
       const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
-    window.renderLeaderboardAds = async function(district) {
-      const slot = document.getElementById('lb-ad-slot');
-      if (!slot) return;
-      const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
-      if (!window.tutorAdsEnabled && !isAdmin) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
-      let ads = [];
-      try { ads = await loadActiveTutorAds(); } catch (e) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
+    // v1.259.0：廣告位置——溫習排行榜（leaderboard）、教材中心導師列表（tutorDirectory）、
+    // 溫習室大廳房間列表（roomLobby）。廣告文件冇 placements 欄位 = 全部位置都顯示。
+    // 揀選方法：先篩選日期、地區、位置；指定地區的廣告排前，全港廣告其後；同類隨機。
+    // 同一位置揀咗之後 10 分鐘內保持同一批（大廳每次重畫唔會轉來轉去，亦唔會重複計曝光）。
+    function adMatches(a, placement, district, today) {
+      if (a.startDate && a.startDate > today) return false;
+      if (a.endDate && a.endDate < today) return false;
+      const pl = Array.isArray(a.placements) && a.placements.length ? a.placements : null;
+      if (pl && !pl.includes(placement)) return false;
+      const ds = Array.isArray(a.districts) ? a.districts : [];
+      return ds.length === 0 || (district && ds.includes(district));
+    }
+    const adPickCache = {};
+    function pickAds(ads, placement, district, n) {
+      const key = placement + '|' + (district || '');
       const today = todayStr();
-      const matched = ads.filter(a => {
-        if (a.startDate && a.startDate > today) return false;
-        if (a.endDate && a.endDate < today) return false;
-        const ds = Array.isArray(a.districts) ? a.districts : [];
-        return ds.length === 0 || (district && ds.includes(district));
+      const matched = ads.filter(a => adMatches(a, placement, district, today));
+      const cached = adPickCache[key];
+      if (cached && Date.now() - cached.at < 10 * 60 * 1000 && cached.n >= n) {
+        const still = cached.ids.map(id => matched.find(a => a.id === id)).filter(Boolean);
+        if (still.length === cached.ids.length) return still.slice(0, n);
+      }
+      const shuffled = matched.map(a => ({ a, r: Math.random() }))
+        .sort((x, y) => {
+          const xs = (x.a.districts || []).length ? 0 : 1, ys = (y.a.districts || []).length ? 0 : 1;
+          return xs - ys || x.r - y.r;
+        }).map(o => o.a);
+      const picked = shuffled.slice(0, n);
+      adPickCache[key] = { ids: picked.map(a => a.id), at: Date.now(), n };
+      return picked;
+    }
+    function countAdViews(list) {
+      if (!window.tutorAdsEnabled) return;
+      list.forEach(a => {
+        if (tutorAdViewCounted.has(a.id)) return;
+        tutorAdViewCounted.add(a.id);
+        window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', a.id), { views: window.fs.increment(1) }).catch(() => {});
       });
-      // 指定地區的廣告排前，其餘（全港）其後；同類隨機排列，最多顯示 2 個
-      matched.sort((x, y) => {
-        const xs = (x.districts || []).length ? 0 : 1, ys = (y.districts || []).length ? 0 : 1;
-        return xs - ys || Math.random() - 0.5;
-      });
-      const shown = matched.slice(0, 2);
-      if (!shown.length) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
-      const preview = !window.tutorAdsEnabled && isAdmin;
-      slot.style.display = 'flex';
-      slot.innerHTML = shown.map(a => {
-        const img = safeImgSrc(a.imageUrl);
-        const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
-        return `<div style="display:flex; gap:12px; align-items:flex-start; background:#fff; border:1px solid var(--brand-200); border-radius:12px; padding:10px 12px;">
-          ${img ? `<img src="${img}" alt="" loading="lazy" style="width:72px; height:72px; object-fit:cover; border-radius:8px; flex-shrink:0;">` : ''}
+    }
+    function adCardHtml(a, preview, compact) {
+      const img = safeImgSrc(a.imageUrl);
+      const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
+      const hasTutor = /^[A-Za-z0-9]{10,128}$/.test(a.tutorUid || '');
+      const imgSize = compact ? 56 : 72;
+      return `<div style="display:flex; gap:12px; align-items:flex-start;">
+          ${img ? `<img src="${img}" alt="" loading="lazy" style="width:${imgSize}px; height:${imgSize}px; object-fit:cover; border-radius:8px; flex-shrink:0;">` : ''}
           <div style="flex:1; min-width:0;">
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:2px;">
               <span style="font-size:11px; color:#888; border:1px solid #ccc; border-radius:4px; padding:0 5px;">${escapeHtml(window.t('ads.label', '廣告'))}</span>
@@ -3425,15 +3444,81 @@
             <div style="font-weight:bold; font-size:14px; color:var(--brand-800);">${escapeHtml(a.title || '')}</div>
             ${a.body ? `<div style="font-size:13px; color:#555; line-height:1.6; margin-top:2px;">${escapeHtml(a.body)}</div>` : ''}
             ${a.contact ? `<div style="font-size:12px; color:#777; margin-top:4px;">${escapeHtml(a.contact)}</div>` : ''}
-            ${hasLink ? `<button type="button" class="btn btn-outline" style="margin-top:6px; padding:4px 12px; font-size:13px;" onclick="window.openTutorAd(${jsArg(a.id)})">${escapeHtml(window.t('ads.learnMore', '了解更多'))}</button>` : ''}
+            ${(hasLink || hasTutor) ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+              ${hasTutor ? `<button type="button" class="btn btn-outline" style="padding:4px 12px; font-size:13px;" onclick="event.stopPropagation(); window.openTutorAd(${jsArg(a.id)}, 'tutor')">${escapeHtml(window.t('ads.viewTutor', '查看導師'))}</button>` : ''}
+              ${hasLink ? `<button type="button" class="btn btn-outline" style="padding:4px 12px; font-size:13px;" onclick="event.stopPropagation(); window.openTutorAd(${jsArg(a.id)})">${escapeHtml(window.t('ads.learnMore', '了解更多'))}</button>` : ''}
+            </div>` : ''}
           </div>
         </div>`;
-      }).join('');
+    }
+
+    window.renderLeaderboardAds = async function(district) {
+      const slot = document.getElementById('lb-ad-slot');
+      if (!slot) return;
+      const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
+      if (!window.tutorAdsEnabled && !isAdmin) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
+      let ads = [];
+      try { ads = await loadActiveTutorAds(); } catch (e) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
+      const shown = pickAds(ads, 'leaderboard', district, 2);
+      if (!shown.length) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
+      const preview = !window.tutorAdsEnabled && isAdmin;
+      slot.style.display = 'flex';
+      slot.innerHTML = shown.map(a => `<div style="background:#fff; border:1px solid var(--brand-200); border-radius:12px; padding:10px 12px;">${adCardHtml(a, preview, false)}</div>`).join('');
+      countAdViews(shown);
     };
-    window.openTutorAd = function(adId) {
+
+    // 列表內嘅廣告格：列表畫好之後，搵 .cm-ad-slot[data-placement] 嘅空格填入廣告；
+    // 冇合適廣告嘅格會隱藏。cardClass 由列表自己決定（例如大廳用 room-item-card）。
+    window.fillAdSlots = async function(container) {
+      if (!container) return;
+      const slots = Array.from(container.querySelectorAll('.cm-ad-slot[data-placement]'));
+      if (!slots.length) return;
+      const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
+      if (!window.tutorAdsEnabled && !isAdmin) { slots.forEach(el => { el.style.display = 'none'; }); return; }
+      let ads = [];
+      try { ads = await loadActiveTutorAds(); } catch (e) { slots.forEach(el => { el.style.display = 'none'; }); return; }
+      // 私隱：只有同意接收補習資訊（tutorInfoOptIn）的同學，先按其學校地區揀選地區廣告；
+      // 其他同學只會見到全港廣告，不會用個人資料揀選
+      const u = window.currentUser || {};
+      const district = (u.tutorInfoOptIn === true && u.district) ? u.district : '';
+      const preview = !window.tutorAdsEnabled && isAdmin;
+      const byPlacement = {};
+      slots.forEach(el => { const pl = el.getAttribute('data-placement'); (byPlacement[pl] = byPlacement[pl] || []).push(el); });
+      const shownAll = [];
+      Object.keys(byPlacement).forEach(pl => {
+        const els = byPlacement[pl];
+        const picked = pickAds(ads, pl, district, els.length);
+        els.forEach((el, i) => {
+          const a = picked[i];
+          if (!el.isConnected) return;
+          if (!a) { el.style.display = 'none'; el.innerHTML = ''; return; }
+          el.innerHTML = adCardHtml(a, preview, true);
+          el.style.display = '';
+          shownAll.push(a);
+        });
+      });
+      countAdViews(shownAll);
+    };
+    // 列表要插幾多個廣告格：第一格放喺第 firstAfter 項之後，之後每隔 every 項再放一格
+    window.adSlotPositions = function(listLength, firstAfter, every) {
+      const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
+      if (!window.tutorAdsEnabled && !isAdmin) return [];
+      if (listLength <= 0) return [];
+      const out = [];
+      let pos = Math.min(firstAfter, listLength);
+      while (pos <= listLength && out.length < 3) { out.push(pos); pos += every; }
+      return out;
+    };
+    window.openTutorAd = function(adId, target) {
       const ad = (tutorAdsCache || []).find(a => a.id === adId);
-      if (!ad || !/^https:\/\/[^\s"'<>`]+$/i.test(ad.linkUrl || '')) return;
-      window.open(ad.linkUrl, '_blank', 'noopener');
+      if (!ad) return;
+      if (target === 'tutor') {
+        if (!/^[A-Za-z0-9]{10,128}$/.test(ad.tutorUid || '')) return;
+        if (typeof window.switchTab === 'function') window.switchTab('tutor-view', null, ad.tutorUid);
+      } else {
+        if (!/^https:\/\/[^\s"'<>`]+$/i.test(ad.linkUrl || '')) return;
+        window.open(ad.linkUrl, '_blank', 'noopener');
+      }
       // 點擊次數（只係加 1，唔記錄邊個撳）
       if (window.tutorAdsEnabled) {
         window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', adId), { clicks: window.fs.increment(1) }).catch(() => {});

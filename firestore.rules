@@ -838,10 +838,19 @@ service cloud.firestore {
     match /tutorAds/{adId} {
       allow read: if request.auth != null;
       allow create, delete: if isSuperAdmin(database);
+      // v1.259.0：其他用戶只可以將點擊次數（clicks）或曝光次數（views）加 1
       allow update: if isSuperAdmin(database) ||
         (request.auth != null &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks']) &&
-         request.resource.data.clicks == resource.data.get('clicks', 0) + 1);
+         request.resource.data.clicks == resource.data.get('clicks', 0) + 1) ||
+        (request.auth != null &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views']) &&
+         request.resource.data.views == resource.data.get('views', 0) + 1);
+    }
+    // v1.259.0：廣告收費記錄——只限管理員讀取，超級管理員寫入
+    match /tutorAdBilling/{adId} {
+      allow read: if isAdmin(database);
+      allow write: if isSuperAdmin(database);
     }
     match /admin_config/appUpdate {
       allow read: if true;
