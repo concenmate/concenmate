@@ -797,5 +797,10 @@
     'adminTutor.copy': { 'zh-Hant': '複製', 'en': 'Copy', 'yue': '複製' },
     'adminTutor.igVerifiedToast': { 'zh-Hant': '已標記 Instagram 已核實', 'en': 'Instagram marked as verified', 'yue': '已經標記 Instagram 已核實' },
     'adminTutor.igUnverifiedToast': { 'zh-Hant': '已取消 Instagram 核實', 'en': 'Instagram verification removed', 'yue': '已經取消 Instagram 核實' },
+    'adminAds.reqTitle': { 'zh-Hant': '導師廣告申請', 'en': 'Tutor ad applications', 'yue': '導師廣告申請' },
+    'adminAds.reqMonths': { 'zh-Hant': '刊登月數：', 'en': 'Months: ', 'yue': '刊登月數：' },
+    'adminAds.reqApprove': { 'zh-Hant': '批准並設定廣告', 'en': 'Approve and set up ad', 'yue': '批准並設定廣告' },
+    'adminAds.reqReject': { 'zh-Hant': '駁回', 'en': 'Reject', 'yue': '駁回' },
+    'adminAds.reqRejectPrompt': { 'zh-Hant': '駁回原因（會顯示給導師，可留空）：', 'en': 'Reason for rejection (shown to the tutor, optional):', 'yue': '駁回原因（會俾導師睇到，可以留空）：' },
   });
 })();

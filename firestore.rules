@@ -987,7 +987,29 @@ service cloud.firestore {
     // Functions 處理，前端唔可以直接寫。
     match /tutors/{uid} {
       allow read: if request.auth != null;
-      allow write: if false;
+      allow create, delete: if false;
+      // v1.257.0：其他已登入用戶打開導師頁時，只可以將 profileViews 加 1（瀏覽統計）
+      allow update: if request.auth != null && request.auth.uid != uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileViews']) &&
+        request.resource.data.profileViews == resource.data.get('profileViews', 0) + 1;
+    }
+    // v1.257.0：導師自助申請地區補習廣告——只限已批准導師提交（狀態一定係 pending），
+    // 本人及管理員可讀；只有超級管理員可以批核；未處理的申請本人可以撤回
+    match /tutorAdRequests/{reqId} {
+      allow read: if request.auth != null && (resource.data.tutorUid == request.auth.uid || isAdmin(database));
+      allow create: if isActiveTutor(database) &&
+        request.resource.data.tutorUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasOnly(['tutorUid', 'tutorName', 'title', 'body', 'contact', 'linkUrl', 'districts', 'months', 'status', 'createdAt']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 40 &&
+        request.resource.data.get('body', '') is string && request.resource.data.get('body', '').size() <= 120 &&
+        request.resource.data.get('contact', '') is string && request.resource.data.get('contact', '').size() <= 60 &&
+        request.resource.data.get('linkUrl', '') is string && request.resource.data.get('linkUrl', '').size() <= 300 &&
+        request.resource.data.districts is list && request.resource.data.districts.size() <= 18 &&
+        request.resource.data.months is int && request.resource.data.months >= 1 && request.resource.data.months <= 12;
+      allow update: if isSuperAdmin(database);
+      allow delete: if isSuperAdmin(database) ||
+        (request.auth != null && resource.data.tutorUid == request.auth.uid && resource.data.status == 'pending');
     }
     // ===================== 🗂️ 導師教材管理（Phase B：科目／課題／教材） =====================
     // 呢一批 collection 撐起導師後台「管理教材」分頁：科目、課題純粹係
@@ -1025,8 +1047,13 @@ service cloud.firestore {
       allow read: if request.auth != null &&
         (resource.data.status == 'published' || resource.data.tutorUid == request.auth.uid || isAdmin(database));
       allow create: if false;
-      allow update: if request.auth != null && resource.data.tutorUid == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'priceCents', 'updatedAt']);
+      allow update: if request.auth != null && (
+        (resource.data.tutorUid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'priceCents', 'updatedAt'])) ||
+        // v1.257.0：其他已登入用戶預覽已上架教材時，只可以將 previewCount 加 1
+        (resource.data.status == 'published' && resource.data.tutorUid != request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['previewCount']) &&
+          request.resource.data.previewCount == resource.data.get('previewCount', 0) + 1));
       allow delete: if false;
     }
 

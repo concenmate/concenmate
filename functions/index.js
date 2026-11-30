@@ -1978,6 +1978,7 @@ exports.approveTutorApplication = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, asy
       major: app.major || "",
       districts: app.districts || [],
       teachOnline: app.teachOnline === true,
+      instagramVerified: app.instagramVerified === true,
       payoutName: "",
       payoutNote: "",
       status: "active",
@@ -2075,12 +2076,22 @@ exports.updateTutorProfile = onCall(async (request) => {
   if (districts.length === 0 && !teachOnline) throw new HttpsError("invalid-argument", "請至少選擇一個任教區域");
   const instagram = str(data.instagram, 31).replace(/^@/, "");
   if (!/^[A-Za-z0-9._]{3,30}$/.test(instagram)) throw new HttpsError("invalid-argument", "Instagram ID 格式不正確");
+  // v1.257.0：導師自願公開的聯絡方式（學生在導師頁看到）
+  // v1.257.1：只接受電話號碼（數字、空格、開頭 +）
+  const publicContact = str(data.publicContact, 16);
+  if (publicContact && !/^\+?[0-9 ]{8,15}$/.test(publicContact)) throw new HttpsError("invalid-argument", "請輸入正確的電話號碼");
 
   const appSnap = await appRef.get();
   const oldIg = appSnap.exists ? String(appSnap.data().instagram || "") : "";
   const igChanged = instagram.toLowerCase() !== oldIg.toLowerCase();
   const batch = db.batch();
-  batch.update(tutorRef, { displayName, bio, subjectsIntended: subjects, districts, teachOnline, updatedAt: Date.now() });
+  // v1.257.2：導師可選擇公開 Instagram ID；只有已核實先會寫入公開欄位 publicInstagram
+  const showInstagram = data.showInstagram === true;
+  const verifiedNow = !igChanged && appSnap.exists && appSnap.data().instagramVerified === true;
+  const tutorUpd = { displayName, bio, subjectsIntended: subjects, districts, teachOnline, publicContact, showInstagram,
+    publicInstagram: showInstagram && verifiedNow ? instagram : "", updatedAt: Date.now() };
+  if (igChanged) tutorUpd.instagramVerified = false;
+  batch.update(tutorRef, tutorUpd);
   if (appSnap.exists) {
     const appUpd = { instagram };
     if (igChanged) { appUpd.instagramVerified = false; appUpd.instagramChangedAt = Date.now(); }
@@ -2101,6 +2112,13 @@ exports.setTutorInstagramVerified = onCall(async (request) => {
   if (!snap.exists) throw new HttpsError("not-found", "找不到這個導師申請");
   const verified = request.data.verified !== false;
   await appRef.update({ instagramVerified: verified, instagramVerifiedAt: verified ? Date.now() : null });
+  // v1.257.1：同步到公開導師資料（只顯示「已核實」標記，不公開 Instagram ID）
+  const tutorRef = db.doc(`tutors/${targetUid}`);
+  const tSnap = await tutorRef.get();
+  if (tSnap.exists) {
+    const show = tSnap.data().showInstagram === true;
+    await tutorRef.update({ instagramVerified: verified, publicInstagram: verified && show ? String(snap.data().instagram || "") : "" });
+  }
   return { ok: true };
 });
 

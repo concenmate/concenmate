@@ -3319,7 +3319,7 @@
 （十一）違規及停權紀錄：於本公司處理舉報時記錄；
 （十二）推送通知資料：如閣下於應用程式啟用推送通知，本公司會儲存閣下裝置之通知識別碼及閣下之通知設定；
 （十三）補習資訊同意紀錄：閣下是否同意接收補習導師、補習社及學習資源之資訊，以及同意或取消之時間；
-（十四）導師申請資料：申請成為導師之使用者所提供之導師稱呼、性別、出生年月、現況（就讀中或已畢業）、就讀或畢業院校、主修學科、Instagram 帳戶名稱、任教學科、任教區域及會否教授網課，於閣下提交導師申請時收集；
+（十四）導師申請資料：申請成為導師之使用者所提供之導師稱呼、性別、出生年月、現況（就讀中或已畢業）、就讀或畢業院校、主修學科、Instagram 帳戶名稱、任教學科、任教區域及會否教授網課，於閣下提交導師申請時收集；以及導師自願提供的公開聯絡方式，和申請刊登地區補習廣告時提供的廣告內容及聯絡方式；
 （十五）技術資料：瀏覽器類型、裝置資訊、網際網路協定（IP）位址，以及程式錯誤報告，於閣下連接本服務時由基礎設施自動記錄。
 
 關於視訊及語音資料之特別聲明：本服務之視訊溫習室功能採用點對點即時通訊技術（WebRTC），使用者之鏡頭及咪高峰畫面一般於瀏覽器之間直接傳輸；如雙方無法直接連線，則會經 Cloudflare 之中轉伺服器以加密方式轉送。本服務之直播功能則經本公司租用之直播伺服器（由 Vultr 提供，位於日本）即時轉送直播主之鏡頭畫面予觀眾。上述影像及聲音均只作即時傳送，本公司不會錄製或儲存。本公司之資料庫僅用作交換建立連線所需之協調（signaling）訊息。
@@ -3346,7 +3346,7 @@
 
 閣下之登入識別碼、電郵地址、聯絡電郵、出生年月及學校電郵不會向其他使用者公開。
 
-關於導師之公開資料：導師申請獲批准後，導師之稱呼、性別、就讀或畢業院校、主修學科、任教學科、任教區域及會否教授網課，可能於本服務內向其他已登入之使用者顯示。導師之 Instagram 帳戶名稱及出生年月只供本公司核實身份之用，不會公開。
+關於導師之公開資料：導師申請獲批准後，導師之稱呼、性別、就讀或畢業院校、主修學科、任教學科、任教區域、會否教授網課，以及導師自願提供的公開聯絡方式，可能於本服務內向其他已登入之使用者顯示。補習安排及收費由導師與學生自行商討，本公司並不參與。導師之出生年月不會公開；導師之 Instagram 帳戶名稱只供本公司核實身份之用，除非導師選擇在導師頁公開，並已經本公司核實，方會向其他已登入之使用者顯示。
 
 關於直播之公開資料：直播期間，直播主之顯示名稱、直播標題、科目及鏡頭畫面，會向所有已登入本服務之使用者公開；觀眾於直播發表之留言及其顯示名稱，會向該直播之所有觀眾公開。
 
@@ -3645,10 +3645,15 @@
       const panel = document.getElementById('admin-tab-tutorads');
       if (!panel) return;
       panel.innerHTML = `<p style="text-align:center; color:#999; padding:20px;">${tA('loading', '載入中…')}</p>`;
+      let adReqs = [];
       try {
         const snap = await window.fs.getDocs(window.fs.collection(window.db, 'tutorAds'));
         adminTutorAdsList = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        // v1.257.0：導師廣告申請（待審批）
+        const rSnap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAdRequests'), window.fs.where('status', '==', 'pending'))).catch(() => null);
+        adReqs = rSnap ? rSnap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)) : [];
+        adminTutorAdRequests = adReqs;
       } catch (e) {
         panel.innerHTML = `<p style="color:#A33A2F; padding:20px;">${tA('loadFailed', '載入失敗：')}${adEsc(e.message || e)}</p>`;
         return;
@@ -3685,11 +3690,52 @@
             <strong style="color:#29395C;">${tA('listTitle', '廣告列表')}</strong>
             <button class="btn btn-primary" style="padding:5px 14px; font-size:13px;" onclick="window.adminEditTutorAd(null)">${tA('add', '新增廣告')}</button>
           </div>
+          ${adReqs.length ? `<div style="margin:16px 0 8px; max-width:720px;"><strong style="color:#29395C;">${tA('reqTitle', '導師廣告申請')}（${adReqs.length}）</strong>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">${adReqs.map(r => `
+              <div style="padding:10px 12px; border:1px solid var(--brand-200); border-radius:10px; background:#FBFCFE;">
+                <div style="font-weight:bold; color:#29395C;">${adEsc(r.title)} <span style="font-size:12px; color:#888; font-weight:normal;">${adEsc(r.tutorName || '')}</span></div>
+                ${r.body ? `<div style="font-size:13px; color:#555; margin-top:2px;">${adEsc(r.body)}</div>` : ''}
+                <div style="font-size:12px; color:#666; margin-top:2px;">${tA('colDistricts', '地區：')}${adEsc((r.districts || []).map(translateDist).join('、') || tA('allHk', '全港'))}　${tA('reqMonths', '刊登月數：')}${Number(r.months || 1)}</div>
+                <div style="font-size:12px; color:#666;">${tA('fContact', '聯絡方式（例如電話、WhatsApp）')}：${adEsc(r.contact || '—')}${r.linkUrl ? '　' + adEsc(r.linkUrl) : ''}</div>
+                <div style="display:flex; gap:6px; margin-top:8px;">
+                  <button class="btn btn-primary" style="padding:3px 10px; font-size:12px;" onclick="window.adminApproveTutorAdRequest(${JSON.stringify(r.id).replace(/"/g, '&quot;')})">${tA('reqApprove', '批准並設定廣告')}</button>
+                  <button class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.adminRejectTutorAdRequest(${JSON.stringify(r.id).replace(/"/g, '&quot;')})">${tA('reqReject', '駁回')}</button>
+                </div>
+              </div>`).join('')}</div></div>` : ''}
           <div id="admin-tutorads-form"></div>
           <div style="display:flex; flex-direction:column; gap:8px; max-width:720px;">${rows}</div>
         </div>`;
       renderAdminTutorAdForm();
     }
+
+    let adminTutorAdRequests = [];
+    // v1.257.0：批准導師廣告申請——預先填好廣告表格，儲存廣告時一併標記申請已批准
+    window.adminApproveTutorAdRequest = function(reqId) {
+      const r = adminTutorAdRequests.find(x => x.id === reqId);
+      if (!r) return;
+      const start = new Date();
+      const end = new Date(start); end.setMonth(end.getMonth() + (Number(r.months) || 1)); end.setDate(end.getDate() - 1);
+      const iso = (d) => d.toISOString().slice(0, 10);
+      adminTutorAdEditing = {
+        active: true, advertiser: r.tutorName || '', title: r.title || '', body: r.body || '', contact: r.contact || '',
+        linkUrl: r.linkUrl || '', districts: r.districts || [], startDate: iso(start), endDate: iso(end),
+        fromRequestId: r.id, tutorUid: r.tutorUid
+      };
+      renderAdminTutorAdForm();
+      const box = document.getElementById('admin-tutorads-form');
+      if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    window.adminRejectTutorAdRequest = async function(reqId) {
+      const reason = window.prompt(tA('reqRejectPrompt', '駁回原因（會顯示給導師，可留空）：'), '');
+      if (reason === null) return;
+      try {
+        await window.fs.updateDoc(window.fs.doc(window.db, 'tutorAdRequests', reqId), { status: 'rejected', rejectReason: String(reason).trim().slice(0, 200), reviewedAt: Date.now() });
+        if (typeof window.logAdminAction === 'function') window.logAdminAction('駁回導師廣告申請', { reqId });
+        renderAdminTutorAdsTab();
+      } catch (e) {
+        window.showToast(window.t('admin.s138', '儲存失敗：') + (e.message || e), '');
+      }
+    };
 
     function renderAdminTutorAdForm() {
       const box = document.getElementById('admin-tutorads-form');
@@ -3788,6 +3834,7 @@
         districts: a.districts, startDate: a.startDate, endDate: a.endDate, active: !!a.active,
         imageUrl: a.imageUrl || '', updatedAt: Date.now()
       };
+      if (a.tutorUid) data.tutorUid = a.tutorUid;
       const btn = document.getElementById('ad-f-save');
       if (btn) btn.disabled = true;
       try {
@@ -3796,7 +3843,10 @@
         } else {
           data.createdAt = Date.now();
           data.clicks = 0;
-          await window.fs.addDoc(window.fs.collection(window.db, 'tutorAds'), data);
+          const newRef = await window.fs.addDoc(window.fs.collection(window.db, 'tutorAds'), data);
+          if (a.fromRequestId) {
+            await window.fs.updateDoc(window.fs.doc(window.db, 'tutorAdRequests', a.fromRequestId), { status: 'approved', adId: newRef.id, reviewedAt: Date.now() });
+          }
         }
         if (typeof window.logAdminAction === 'function') window.logAdminAction(a.id ? '修改廣告' : '新增廣告', { title: a.title, advertiser: a.advertiser });
         adminTutorAdEditing = null;
