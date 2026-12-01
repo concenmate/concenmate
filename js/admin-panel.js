@@ -3689,7 +3689,7 @@
           <div style="flex:1; min-width:0;">
             <div style="font-weight:bold; color:#29395C;">${adEsc(a.title)} <span style="font-size:12px; color:#888; font-weight:normal;">${adEsc(a.advertiser || '')}</span>${expSoon ? tag(tA('expSoon', '7 日內到期'), '#FBEBD3', '#8A5A12') : ''}${a.tutorUid ? tag(tA('linkedTutor', '已連結導師頁'), '#EEF1F8', '#4A68A8') : ''}</div>
             <div style="font-size:12px; color:#666; margin-top:2px;">${tA('colDistricts', '地區：')}${adEsc(ds)}　${tA('colDates', '日期：')}${adEsc(a.startDate || '—')} ~ ${adEsc(a.endDate || '—')}</div>
-            <div style="font-size:12px; color:#666;">${tA('colPlacements', '位置：')}${AD_PLACEMENT_OPTIONS.filter(([v]) => !Array.isArray(a.placements) || !a.placements.length || a.placements.includes(v)).map(([, k, d]) => tA(k, d)).join('、')}</div>
+            <div style="font-size:12px; color:#666;">${tA('colWeight', '權重：')}${Number(a.weight) >= 1 ? Number(a.weight) : 1}　${tA('colPlacements', '位置：')}${AD_PLACEMENT_OPTIONS.filter(([v]) => !Array.isArray(a.placements) || !a.placements.length || a.placements.includes(v)).map(([, k, d]) => tA(k, d)).join('、')}</div>
             <div style="font-size:12px; color:#666;">${tA('colStatus', '狀態：')}<strong>${status}</strong>　${tA('colViews', '曝光：')}${views}　${tA('colClicks', '點擊次數：')}${clicks}　${tA('colCtr', '點擊率：')}${ctr}</div>
             <div style="font-size:12px; color:#666;">${tA('colFee', '收費：')}${feeHtml}</div>
           </div>
@@ -3703,7 +3703,7 @@
       panel.innerHTML = `
         <div class="card" style="padding:16px;">
           <h3 style="margin:0 0 6px;">${tA('title', '地區補習廣告')}</h3>
-          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜上方（每頁最多 2 個）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格，每頁最多 3 格），以及溫習室內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘隨機輪流顯示；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
+          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜之中（第 5 名之後一格，之後每 10 名一格）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格），每頁最多 3 格，以及溫習室內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘按「權重」隨機輪流顯示（溫習室內橫額每次隨機揀，指定地區廣告機會加倍）；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
           <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #E9EDF5; border-radius:10px; background:#F7FAFD; max-width:560px; cursor:pointer;">
             <input type="checkbox" ${enabled ? 'checked' : ''} style="width:18px; height:18px;" onchange="window.adminSetTutorAdsEnabled(this.checked, this)">
             <span style="flex:1;"><strong style="color:#29395C;">${tA('enableLabel', '對所有用戶開放地區廣告')}</strong><br><span style="font-size:12px; color:#888;">${tA('enableHint', '未開放時，只有管理員會在排行榜見到廣告預覽（標示「管理員預覽」）。')}</span></span>
@@ -3845,6 +3845,7 @@
             </div>
             <label style="font-size:13px;">${tA('fBillNote', '備註（例如付款方式、單號）')}<input id="ad-f-billnote" class="input-field" maxlength="200" value="${adEsc(a.billNote || '')}"></label>
           </div>
+          <label style="font-size:13px;">${tA('fWeight', '權重（1–10，預設 1；數字越大，出現機會越多，例如 2 = 大約兩倍）')}<input id="ad-f-weight" type="number" min="1" max="10" step="1" inputmode="numeric" class="input-field" style="max-width:120px;" value="${adEsc(a.weight || 1)}" oninput="if(this.value!==''){var v=Math.round(Number(this.value));if(!(v>=1))v=1;if(v>10)v=10;if(String(v)!==this.value)this.value=v;}"></label>
           <label style="font-size:13px; display:flex; align-items:center; gap:6px;"><input id="ad-f-active" type="checkbox" ${a.active !== false ? 'checked' : ''}>${tA('fActive', '刊登中（取消勾選即停用）')}</label>
           <div style="display:flex; gap:8px; justify-content:flex-end;">
             <button class="btn btn-outline" onclick="window.adminCancelTutorAd()">${window.t('common.cancel', '取消')}</button>
@@ -3863,6 +3864,8 @@
       a.startDate = document.getElementById('ad-f-start').value || '';
       a.endDate = document.getElementById('ad-f-end').value || '';
       a.active = document.getElementById('ad-f-active').checked;
+      const wRaw = Math.round(Number(document.getElementById('ad-f-weight').value));
+      a.weight = wRaw >= 1 && wRaw <= 10 ? wRaw : null;
       a.tutorUid = (document.getElementById('ad-f-tutoruid').value || '').trim();
       const feeRaw = document.getElementById('ad-f-fee').value;
       a.feeHkd = feeRaw === '' ? null : Math.max(0, Math.floor(Number(feeRaw) || 0));
@@ -3922,6 +3925,7 @@
       const origAd = a.id ? (adminTutorAdsList.find(x => x.id === a.id) || {}) : {};
       if (a.startDate && a.startDate < adTodayStr() && a.startDate !== origAd.startDate) { window.showToast(tA('pastDate', '不可選擇今天以前的日期'), ''); return; }
       if (a.endDate && a.endDate < adTodayStr()) { window.showToast(tA('pastDate', '不可選擇今天以前的日期'), ''); return; }
+      if (a.weight == null) { window.showToast(tA('badWeight', '權重只可以填 1 至 10'), ''); return; }
       if (!a.placements || !a.placements.length) { window.showToast(tA('needPlacement', '請至少選擇一個顯示位置'), ''); return; }
       const data = {
         advertiser: a.advertiser, title: a.title, body: a.body, contact: a.contact, linkUrl: a.linkUrl,
@@ -3930,6 +3934,7 @@
       };
       if (a.tutorUid && !/^[A-Za-z0-9]{10,128}$/.test(a.tutorUid)) { window.showToast(tA('badTutorUid', '導師 UID 格式不正確'), ''); return; }
       data.tutorUid = a.tutorUid || '';
+      data.weight = a.weight || 1;
       const btn = document.getElementById('ad-f-save');
       if (btn) btn.disabled = true;
       try {
