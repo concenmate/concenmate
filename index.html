@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.262.1"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.264.1"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -602,6 +602,7 @@
     /* v1.261.2：全螢幕時溫習室廣告橫額避開右邊控制列，置中於視訊畫面 */
     @media (min-width: 700px) {
       body.room-fullscreen-active #room-ad-banner { left: calc(50% - 86px) !important; width: min(620px, calc(100vw - 220px)) !important; }
+      body.swm-full-open #room-ad-banner { left: calc(50% - 176px) !important; width: min(620px, calc(100vw - 400px)) !important; }
     }
     /* v1.234.1：全螢幕避開狀態列／瀏海／底部手勢條（App 及有瀏海的手機） */
     #room-active.video-fullscreen-mode {
@@ -2136,6 +2137,7 @@
              applyRoleBasedSidebar()。 -->
         <button class="nav-btn" id="nav-btn-tutor-materials" type="button" onclick="switchTab('tutor-materials', this)" style="display:none;"><span class="nav-icon" id="nav-icon-tutorMaterials"></span> <span class="nav-text" data-i18n="nav.tutorMaterials">管理教材</span></button>
         <button class="nav-btn" id="nav-btn-tutor-profile" type="button" onclick="switchTab('tutor-profile', this)" style="display:none;"><span class="nav-icon" id="nav-icon-tutorProfile"></span> <span class="nav-text" data-i18n="nav.tutorProfile">導師檔案</span></button>
+        <button class="nav-btn" id="nav-btn-tutor-ads" type="button" onclick="switchTab('tutor-ads', this)" style="display:none;"><span class="nav-icon" id="nav-icon-tutorAds"></span> <span class="nav-text" data-i18n="nav.tutorAds">廣告管理</span></button>
       </div>
     </aside>
 
@@ -3017,6 +3019,14 @@
              tutor-panel.js 嘅 renderTutorMaterialsTab() 動態產生，呢度
              淨係擺幾個掛勾用嘅容器。 -->
         <!-- v1.255.0：導師檔案（導師自行修改公開資料），內容由 tutor-panel.js 的 renderTutorProfileTab() 產生 -->
+        <!-- v1.264.0：導師廣告管理（申請廣告、審批進度、廣告成效數據），內容由 tutor-panel.js 的 renderTutorAdsTab() 產生 -->
+        <section id="tab-tutor-ads" class="tab-content">
+          <div class="card" style="background: linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C;">
+            <h2 data-i18n="nav.tutorAds" style="font-size:18px; font-weight:bold;">廣告管理</h2>
+            <p data-i18n="tutorAd.pageHint" style="font-size:13px; color:#3F5585; margin-top:4px;">申請地區補習廣告、查看審批進度及廣告成效</p>
+          </div>
+          <div id="tutor-ads-panel"></div>
+        </section>
         <section id="tab-tutor-profile" class="tab-content">
           <div class="card" style="background: linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C;">
             <h2 data-i18n="nav.tutorProfile" style="font-size:18px; font-weight:bold;">導師檔案</h2>
@@ -3865,7 +3875,7 @@
   <div class="modal-backdrop" id="modal-privacy-policy" style="display:none; align-items:flex-start; padding-top:40px;">
     <div class="modal-box" style="max-width:640px; max-height:85vh; overflow-y:auto;">
       <h3 data-i18n="landing.footerPrivacy" style="font-size:17px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">私隱政策</h3>
-      <p data-i18n="legal.privacyDates" style="font-size:12px; color:#999; margin-bottom:14px;">生效日期：2026 年 9 月 1 日　最後更新日期：2026 年 11 月 30 日</p>
+      <p data-i18n="legal.privacyDates" style="font-size:12px; color:#999; margin-bottom:14px;">生效日期：2026 年 9 月 1 日　最後更新日期：2026 年 12 月 1 日</p>
       <!-- 同上面modal-terms一樣，內容可以由Admin後台「條款內容」分頁
            編輯，未編輯之前保持顯示下面呢份寫死嘅繁體中文版本做預設。 -->
       <div id="privacy-content-body" style="font-size:13px; color:#444; line-height:1.8;">
@@ -3881,7 +3891,7 @@
         <p>註冊帳戶時，閣下必須提供登入識別碼、電郵地址、密碼及顯示名稱；如未能提供，本公司將無法為閣下開設帳戶。出生年月、學歷、年級、學校、地區及科目等資料屬自願提供，惟本服務部分功能須按閣下之年齡或學歷決定使用資格，包括中學生溫習室、公開溫習室、直播功能及學校排行榜。如閣下未有提供該等資料，或所提供之學生身份未經核實，閣下可能無法使用相關功能。申請成為導師時，閣下必須提供第二條第（十四）項所載之導師申請資料；如未能提供，本公司將無法處理閣下之導師申請。</p>
         <p style="font-weight:bold; margin-top:14px;">第四條　收集資料之目的</p>
         <p>本公司收集及處理閣下之個人資料，僅限於下列目的：<br>（一）提供及維持本服務之核心功能，包括帳戶登入、溫習室運作、學習進度追蹤、排行榜及社交互動功能；<br>（二）按閣下之年齡及學歷決定閣下可使用之溫習室及功能，以保障未成年使用者之安全；<br>（三）維護帳戶安全及防止濫用行為，包括偵測異常操作、審查上載之相片、處理舉報事宜，以及執行本公司服務條款所載之違規處理；<br>（四）發送電郵驗證、學校電郵驗證及重設密碼訊息（詳見第七條），以及發送閣下已選擇接收之推送通知；<br>（五）分析及改善本服務之功能與使用體驗，以及偵測及修正程式錯誤；<br>（六）審批導師申請及核實導師身份，包括經 Instagram 向申請人傳送確認訊息。<br>直接促銷：本公司只會在取得閣下同意後，方會將閣下之個人資料用於直接促銷。如閣下於「我的帳戶」勾選「我願意接收補習導師及補習社的資訊」，本公司會使用閣下之地區、年級及科目，在本服務內向閣下提供經本公司審核之補習導師、補習社及學習資源之資訊。閣下可於註冊時或日後於「我的帳戶」選擇是否同意。本公司不會將閣下之個人資料提供予任何補習導師、補習社或其他第三方作直接促銷之用。閣下可隨時於「我的帳戶」取消勾選，或透過第十二條所載之聯絡方式通知本公司；本公司其後將停止將閣下之個人資料用於直接促銷，閣下無須支付任何費用。除上述情況外，本公司不會將閣下之個人資料用於任何其他直接促銷。</p>
-        <p>廣告：本服務或會在部分頁面（例如溫習排行榜、教材中心及溫習室大廳）顯示標明為「廣告」之補習服務廣告。此類廣告一般按該頁面所顯示之內容（例如所顯示之地區）選取；只有在閣下選擇同意接收補習資訊後，本服務方會按閣下學校所在地區選取地區廣告，閣下可隨時於「我的帳戶」取消同意。本公司不會將閣下之個人資料提供予廣告客戶。廣告之曝光及點擊次數只作整體統計，不會記錄瀏覽或點擊者身份。</p>
+        <p>廣告：本服務或會在部分頁面（例如溫習排行榜、教材中心及溫習室大廳）顯示標明為「廣告」之補習服務廣告。此類廣告一般按該頁面所顯示之內容（例如所顯示之地區）選取；只有在閣下選擇同意接收補習資訊後，本服務方會按閣下學校所在地區選取地區廣告，閣下可隨時於「我的帳戶」取消同意。本公司不會將閣下之個人資料提供予廣告客戶。廣告之曝光及點擊次數只作整體統計：本服務會按年級、學校所在地區、年齡組別及帳戶類型計算觀看及點擊廣告之總人次，只保存統計總數，不會記錄任何個別使用者曾瀏覽或點擊哪一則廣告，亦不會向廣告客戶提供可識別個人身份之資料。</p>
         <p style="font-weight:bold; margin-top:14px;">第五條　向其他使用者公開之資料</p>
         <p>為提供社交功能，下列資料會向本服務之其他使用者公開：閣下之顯示名稱、公開 ID、頭像、年級、喜愛及不喜愛之科目、累積溫習時數、經驗值、等級、帳戶類型，以及粉絲及追蹤人數。閣下之學校於個人檔案中只向閣下之好友顯示；惟如閣下已填寫學校，閣下之顯示名稱、頭像、年級及溫習時數會出現於所屬學校及地區之溫習排行榜，因此其他使用者可從排行榜得知閣下所屬之學校及地區。閣下之溫習相片預設只向閣下本人及閣下之好友顯示；如閣下於「我的帳戶」中將溫習相片設定為公開，則所有已登入之使用者均可查看。閣下於疑難解答區發佈之提問、回答及所附相片，會向所有已登入之使用者公開。</p>
         <p>閣下之登入識別碼、電郵地址、聯絡電郵、出生年月及學校電郵不會向其他使用者公開。</p>
@@ -4754,6 +4764,7 @@
     verification: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
     roomLock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     tutorMaterials: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    tutorAds: '<path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     tutorProfile: '<path d="M11.5 15H7a4 4 0 0 0-4 4v2"/><path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><circle cx="10" cy="7" r="4"/>'
   };
   // v1.230.0：介面細圖示（取代 emoji）
@@ -5035,14 +5046,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.262.1"></script>
+  <script src="js/i18n.js?v=1.264.1"></script>
 
-  <script src="js/app-features.js?v=1.262.1"></script>
+  <script src="js/app-features.js?v=1.264.1"></script>
 
-  <script type="module" src="js/app-core.js?v=1.262.1"></script>
+  <script type="module" src="js/app-core.js?v=1.264.1"></script>
 
-  <script src="js/room-video.js?v=1.262.1"></script>
-  <script src="js/stream.js?v=1.262.1"></script>
+  <script src="js/room-video.js?v=1.264.1"></script>
+  <script src="js/stream.js?v=1.264.1"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5321,7 +5332,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.262.1"></script>
+  <script src="js/site-config.js?v=1.264.1"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5348,7 +5359,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.262.1"></script>
+  <script src="js/tutor-panel.js?v=1.264.1"></script>
 
 </body>
 </html>

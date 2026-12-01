@@ -847,6 +847,13 @@ service cloud.firestore {
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views']) &&
          request.resource.data.views == resource.data.get('views', 0) + 1);
     }
+    // v1.263.0：廣告每日統計（只存總數，由 recordAdEvent 伺服器寫入）——只限管理員讀取
+    match /tutorAdStats/{adId}/{rest=**} {
+      // v1.264.0：連結咗嘅導師都可以睇自己廣告嘅統計
+      allow read: if isAdmin(database) || (request.auth != null &&
+        get(/databases/$(database)/documents/tutorAds/$(adId)).data.get('tutorUid', '') == request.auth.uid);
+      allow write: if false;
+    }
     // v1.259.0：廣告收費記錄——只限管理員讀取，超級管理員寫入
     match /tutorAdBilling/{adId} {
       allow read: if isAdmin(database);

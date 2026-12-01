@@ -41,6 +41,7 @@ window.applyRoleBasedSidebar = function() {
   if (tutorBtn) tutorBtn.style.display = isTutorPath ? '' : 'none';
   const tutorProfileBtn = document.getElementById('nav-btn-tutor-profile');
   if (tutorProfileBtn) tutorProfileBtn.style.display = isTutorPath ? '' : 'none';
+  if (typeof window.updateTutorAdsNav === 'function') window.updateTutorAdsNav();
 
   // ⚠️ 導師帳戶唔應該見到「等級／今日目標／溫習日曆／本日時數／積分」
   // 呢批學生／Admin 專用嘅統計資訊。呢度特登唔用返上面 .student-only-nav
@@ -577,78 +578,204 @@ window.applyRoleBasedSidebar = function() {
       mainCol.addEventListener('click', () => setTimeout(() => renderTutorProfileLivePreview(t, igVerified), 0));
     }
     renderTutorProfileLivePreview(t, igVerified);
-    window.renderTutorAdRequestSection();
   };
 
   // ===================== v1.257.0：導師自助申請地區補習廣告 =====================
   // 只在後台開放地區廣告後（admin_config/navVisibility.adsEnabled）先顯示；管理員可預覽。
   // 導師提交申請 → 超級管理員在「地區補習廣告」分頁批核並設定刊登日期；費用另行安排。
-  window.renderTutorAdRequestSection = async function() {
-    const panel = document.getElementById('tutor-profile-panel');
-    if (!panel || !window.currentUser || window.currentUser.role !== 'tutor') return;
+  // ===================== v1.264.0：導師「廣告管理」頁 =====================
+  // 已批核導師、而且開放咗地區廣告（或者管理員預覽）先會見到側邊欄「廣告管理」
+  window.updateTutorAdsNav = function() {
+    const btn = document.getElementById('nav-btn-tutor-ads');
+    if (!btn) return;
+    const u = window.currentUser;
     const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
-    let box = document.getElementById('tutor-adreq-box');
-    if (window.tutorAdsEnabled !== true && !isAdmin) { if (box) box.remove(); return; }
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'tutor-adreq-box';
-      box.className = 'card';
-      box.style.marginTop = '16px';
-      panel.appendChild(box);
+    const show = !!(u && u.role === 'tutor' && (window.tutorAdsEnabled === true || isAdmin));
+    btn.style.display = show ? '' : 'none';
+  };
+  const TAD_PL = { leaderboard: ['tutorAd.stPlLeaderboard', '溫習排行榜'], tutorDirectory: ['tutorAd.stPlTutorDirectory', '教材中心'], roomLobby: ['tutorAd.stPlRoomLobby', '溫習室大廳'], roomBanner: ['tutorAd.stPlRoomBanner', '溫習室內橫額'], streamBanner: ['tutorAd.stPlStreamBanner', 'Study with me 橫額'] };
+  const TAD_AGE = { le14: ['tutorAd.stAgeLe14', '14 歲或以下'], '15to17': ['tutorAd.stAge15to17', '15–17 歲'], ge18: ['tutorAd.stAgeGe18', '18 歲或以上'] };
+  let tadStatsOpen = null;
+  // v1.264.0：廣告管理頁分頁（ads 我的廣告／reqs 申請記錄／apply 申請廣告）
+  let tadTab = 'ads';
+  window.setTutorAdsTab = function(tab) {
+    tadTab = tab;
+    ['ads', 'reqs', 'apply'].forEach((k) => {
+      const b = document.getElementById('tad-tabbtn-' + k);
+      const pane = document.getElementById('tad-pane-' + k);
+      if (b) b.classList.toggle('active', k === tab);
+      if (pane) pane.style.display = k === tab ? '' : 'none';
+    });
+  };
+  function tadSum(days, field, metric) {
+    const out = {};
+    days.forEach((d) => { const m = d[field] || {}; Object.keys(m).forEach((k) => { out[k] = (out[k] || 0) + Number((m[k] || {})[metric] || 0); }); });
+    return out;
+  }
+  // 私隱：少於 5 人的類別合併為「其他」，「未知／未填」亦歸入「其他」
+  function tadMergeSmall(obj) {
+    const out = {}; let rest = 0;
+    Object.entries(obj).forEach(([k, v]) => { if (v >= 5 && k !== 'unknown') out[k] = v; else rest += v; });
+    if (rest > 0) out.__rest = rest;
+    return out;
+  }
+  function tadBars(title, obj, labelFn, color) {
+    const entries = Object.entries(obj).filter(([, v]) => v > 0).sort((a, b) => (a[0] === '__rest') - (b[0] === '__rest') || b[1] - a[1]);
+    const total = entries.reduce((t, [, v]) => t + v, 0);
+    const max = entries.reduce((m, [, v]) => Math.max(m, v), 0) || 1;
+    const rows = entries.length ? entries.map(([k, v]) => {
+      const label = k === '__rest' ? window.t('tutorAd.stOthers', '其他') : labelFn(k);
+      return `<div style="display:grid; grid-template-columns:100px 1fr 70px; gap:8px; align-items:center; font-size:12px; margin:4px 0;">
+        <span style="color:#4A5670; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtmlLocal(label)}</span>
+        <span style="background:#EEF1F6; border-radius:999px; height:10px; overflow:hidden;"><span style="display:block; height:100%; width:${Math.max(2, v / max * 100).toFixed(1)}%; background:${color || '#6F8FC9'}; border-radius:999px;"></span></span>
+        <span style="color:var(--brand-800); text-align:right;">${(v / total * 100).toFixed(0)}%</span></div>`;
+    }).join('') : `<p style="font-size:12px; color:#999; margin:6px 0;">${window.t('tutorAd.stNoData', '暫時未有數據')}</p>`;
+    return `<div style="border:1px solid var(--brand-200); border-radius:12px; padding:12px 14px; background:#fff;"><div style="font-weight:bold; color:var(--brand-800); font-size:14px; margin-bottom:6px;">${title}</div>${rows}</div>`;
+  }
+  function tadLine(days) {
+    if (!days.length) return `<p style="font-size:12px; color:#999;">${window.t('tutorAd.stNoData', '暫時未有數據')}</p>`;
+    const W = 700, H = 180, L = 32, R = 10, T = 10, B = 24;
+    const ser = [['views', '#6F8FC9', window.t('tutorAd.stKViews', '曝光')], ['uniques', '#29395C', window.t('tutorAd.stKUniques', '觀看人數')], ['clicks', '#E0A52B', window.t('tutorAd.stKClicks', '點擊')]];
+    const max = Math.max(1, ...days.map((d) => Math.max(Number(d.views || 0), Number(d.uniques || 0), Number(d.clicks || 0))));
+    const x = (i) => L + (days.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (days.length - 1));
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const grid = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="#EEF1F6"/><text x="${L - 6}" y="${y(max * f) + 4}" font-size="10" text-anchor="end" fill="#8A93A6">${Math.round(max * f)}</text>`).join('');
+    const step = Math.max(1, Math.ceil(days.length / 8));
+    const xl = days.map((d, i) => (i % step === 0 || i === days.length - 1) ? `<text x="${x(i)}" y="${H - 6}" font-size="10" text-anchor="middle" fill="#8A93A6">${d.day.slice(5)}</text>` : '').join('');
+    const lines = ser.map(([k, c]) => `<polyline points="${days.map((d, i) => `${x(i).toFixed(1)},${y(Number(d[k] || 0)).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.2"/>` + days.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(d[k] || 0)).toFixed(1)}" r="2.5" fill="${c}"><title>${d.day}：${Number(d[k] || 0)}</title></circle>`).join('')).join('');
+    const legend = ser.map(([, c, l]) => `<span style="display:inline-flex; align-items:center; gap:4px; margin-right:12px;"><span style="width:12px; height:3px; background:${c}; display:inline-block;"></span>${l}</span>`).join('');
+    return `<div style="font-size:12px; color:#4A5670; margin-bottom:4px;">${legend}</div><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${grid}${lines}${xl}</svg>`;
+  }
+  window.toggleTutorAdStats = async function(adId) {
+    const box = document.getElementById('tad-stats-' + adId);
+    if (!box) return;
+    if (tadStatsOpen === adId) { tadStatsOpen = null; box.innerHTML = ''; box.style.display = 'none'; return; }
+    if (tadStatsOpen) { const old = document.getElementById('tad-stats-' + tadStatsOpen); if (old) { old.innerHTML = ''; old.style.display = 'none'; } }
+    tadStatsOpen = adId;
+    box.style.display = 'block';
+    box.innerHTML = `<p style="font-size:13px; color:#999; padding:8px 0;">${window.t('qa.loading', '載入中…')}</p>`;
+    let days = [];
+    try {
+      const snap = await window.fs.getDocs(window.fs.collection(window.db, 'tutorAdStats', adId, 'days'));
+      days = snap.docs.map((d) => Object.assign({ day: d.id }, d.data())).sort((a, b) => a.day.localeCompare(b.day));
+    } catch (e) {
+      box.innerHTML = `<p style="font-size:13px; color:#c0392b;">${escapeHtmlLocal(window.friendlyErrorText ? window.friendlyErrorText(e) : (e.message || e))}</p>`;
+      return;
     }
-    let reqs = [];
-    try {
-      const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAdRequests'), window.fs.where('tutorUid', '==', window.currentUser.uid)));
-      reqs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    } catch (e) { reqs = []; }
-    // v1.259.0：已刊登的廣告——顯示刊登日期、狀態、曝光及點擊次數
-    let myAds = [];
-    try {
-      const adSnap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAds'), window.fs.where('tutorUid', '==', window.currentUser.uid)));
-      myAds = adSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    } catch (e) { myAds = []; }
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const adStatus = (a) => !a.active ? window.t('tutorAd.adOff', '已停用')
-      : (a.endDate && a.endDate < todayIso ? window.t('tutorAd.adEnded', '已完結')
-        : (a.startDate && a.startDate > todayIso ? window.t('tutorAd.adScheduled', '未開始') : window.t('tutorAd.adLive', '刊登中')));
-    const myAdsHtml = myAds.length ? `
-      <div style="font-size:13px; font-weight:bold; color:var(--brand-800); margin:4px 0 6px;">${window.t('tutorAd.myAdsTitle', '我的廣告')}</div>
-      <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;">${myAds.map((a) => {
-        const v = Number(a.views || 0), c = Number(a.clicks || 0);
-        const stat = (num, label) => `<div style="flex:1; min-width:70px;"><div style="font-size:16px; font-weight:800; color:var(--brand-800);">${num}</div><div style="font-size:11px; color:#7A8499;">${label}</div></div>`;
-        return `<div style="border:1px solid var(--brand-200); border-radius:10px; padding:10px 12px; background:#FBFCFE;">
-          <div style="display:flex; justify-content:space-between; gap:8px; font-size:13px;"><b style="color:var(--brand-800);">${escapeHtmlLocal(a.title || '')}</b><span style="color:#6B7894;">${adStatus(a)}</span></div>
-          <div style="font-size:12px; color:#7A8499; margin-top:2px;">${escapeHtmlLocal(a.startDate || '—')} ~ ${escapeHtmlLocal(a.endDate || '—')}</div>
-          <div style="display:flex; gap:10px; margin-top:8px;">${stat(v, window.t('tutorAd.views', '曝光次數'))}${stat(c, window.t('tutorAd.clicks', '點擊次數'))}${stat(v ? (c / v * 100).toFixed(1) + '%' : '—', window.t('tutorAd.ctr', '點擊率'))}</div>
-        </div>`;
-      }).join('')}</div>` : '';
-    const statusText = (r) => r.status === 'approved' ? window.t('tutorAd.statusApproved', '已批准')
-      : (r.status === 'rejected' ? window.t('tutorAd.statusRejected', '未獲批准') : window.t('tutorAd.statusPending', '審批中'));
-    const L = 'style="font-size:13px; font-weight:bold; color:#555;"';
-    const hasPending = reqs.some((r) => r.status === 'pending');
+    const td = window.translateDistrictName || ((n) => n);
+    const tg = window.translateGradeName || ((n) => n);
     box.innerHTML = `
-      <h3 style="font-size:16px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">${window.t('tutorAd.title', '申請地區補習廣告')}${window.tutorAdsEnabled !== true ? ` <span style="font-size:12px; font-weight:normal; color:#8A90A0;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</span>` : ''}</h3>
-      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜、教材中心、溫習室大廳及溫習室內橫額，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
-      ${myAdsHtml}
-      ${reqs.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">${reqs.map((r) => `
-        <div style="border:1px solid #E3E7EF; border-radius:10px; padding:8px 12px; font-size:13px;">
-          <div style="display:flex; justify-content:space-between; gap:8px;"><b style="color:var(--brand-800);">${escapeHtmlLocal(r.title)}</b><span style="color:#6B7894;">${statusText(r)}</span></div>
-          ${r.status === 'rejected' && r.rejectReason ? `<div style="color:#8a2f2f; margin-top:2px;">${window.t('feat.s11', '原因：')}${escapeHtmlLocal(r.rejectReason)}</div>` : ''}
-          ${r.status === 'pending' ? `<button class="btn btn-outline" style="font-size:12px; padding:2px 8px; margin-top:6px;" onclick="window.withdrawTutorAdRequest('${r.id}')">${window.t('tutorAd.withdraw', '撤回申請')}</button>` : ''}
-        </div>`).join('')}</div>` : ''}
-      ${hasPending ? `<p style="font-size:13px; color:#6B7894;">${window.t('tutorAd.onePending', '你已有一個審批中的申請，處理後才可以再提交。')}</p>` : `
-      <div style="display:flex; flex-direction:column; gap:10px;">
+      <div style="border:1px solid var(--brand-200); border-radius:12px; padding:12px 14px; margin-top:10px; background:#fff;">
+        <div style="font-weight:bold; color:var(--brand-800); font-size:14px; margin-bottom:6px;">${window.t('tutorAd.stDailyTrend', '每日走勢')}</div>${tadLine(days)}
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; margin-top:10px;">
+        ${tadBars(window.t('tutorAd.stByPlacementViews', '各位置曝光'), tadSum(days, 'byPlacement', 'views'), (k) => TAD_PL[k] ? window.t(TAD_PL[k][0], TAD_PL[k][1]) : window.t('tutorAd.stOthers', '其他'))}
+        ${tadBars(window.t('tutorAd.stByGrade', '年級（觀看人數）'), tadMergeSmall(tadSum(days, 'byGrade', 'uniques')), tg)}
+        ${tadBars(window.t('tutorAd.stByAge', '年齡層（觀看人數）'), tadMergeSmall(tadSum(days, 'byAge', 'uniques')), (k) => TAD_AGE[k] ? window.t(TAD_AGE[k][0], TAD_AGE[k][1]) : k)}
+        ${tadBars(window.t('tutorAd.stByDistrict', '學校地區（觀看人數）'), tadMergeSmall(tadSum(days, 'byDistrict', 'uniques')), td)}
+      </div>
+      <p style="font-size:12px; color:#8A93A6; line-height:1.7; margin:8px 0 0;">${window.t('tutorAd.statsPrivacy', '觀看人數：同一部裝置每日只計一次。為保障學生私隱，少於 5 人的類別會合併為「其他」，只顯示百分比。')}</p>`;
+  };
+
+  window.renderTutorAdsTab = async function() {
+    const panel = document.getElementById('tutor-ads-panel');
+    if (!panel || !window.currentUser) return;
+    const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
+    if (window.currentUser.role !== 'tutor' || (window.tutorAdsEnabled !== true && !isAdmin)) {
+      panel.innerHTML = `<div class="card"><p style="text-align:center; color:#888; padding:20px;">${window.t('tutorAd.notOpen', '地區補習廣告暫未開放')}</p></div>`;
+      return;
+    }
+    panel.innerHTML = `<div class="card"><p style="text-align:center; color:#999; padding:20px;">${window.t('qa.loading', '載入中…')}</p></div>`;
+    tadStatsOpen = null;
+    let reqs = [], myAds = [];
+    try {
+      const [rSnap, aSnap] = await Promise.all([
+        window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAdRequests'), window.fs.where('tutorUid', '==', window.currentUser.uid))),
+        window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAds'), window.fs.where('tutorUid', '==', window.currentUser.uid))),
+      ]);
+      reqs = rSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      myAds = aSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } catch (e) { /* 讀唔到就當冇 */ }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const adCat = (a) => !a.active ? 'off' : (a.endDate && a.endDate < todayIso ? 'ended' : (a.startDate && a.startDate > todayIso ? 'scheduled' : 'live'));
+    const catText = { off: window.t('tutorAd.adOff', '已停用'), ended: window.t('tutorAd.adEnded', '已完結'), scheduled: window.t('tutorAd.adScheduled', '未開始'), live: window.t('tutorAd.adLive', '刊登中') };
+    const catColor = { off: ['#F3DCD9', '#8A2F2F'], ended: ['#EEF1F6', '#6B7894'], scheduled: ['#FBEBD3', '#8A5A12'], live: ['var(--brand-100)', 'var(--brand-700)'] };
+    const pill = (txt, c) => `<span style="font-size:11px; font-weight:bold; padding:2px 8px; border-radius:999px; background:${c[0]}; color:${c[1]}; white-space:nowrap;">${txt}</span>`;
+    const totViews = myAds.reduce((t, a) => t + Number(a.views || 0), 0);
+    const totClicks = myAds.reduce((t, a) => t + Number(a.clicks || 0), 0);
+    const liveN = myAds.filter((a) => adCat(a) === 'live').length;
+    const pendingN = reqs.filter((r) => r.status === 'pending').length;
+    const kpi = (n, l) => `<div class="tm-stat" style="flex:1; min-width:110px; background:#fff; border:1px solid var(--brand-200);"><div class="tm-stat-num">${n}</div><div class="tm-stat-label">${l}</div></div>`;
+        const adsHtml = myAds.length ? myAds.map((a) => {
+      const v = Number(a.views || 0), c = Number(a.clicks || 0), cat = adCat(a);
+      const img = /^https:\/\//i.test(a.imageUrl || '') ? a.imageUrl : '';
+      return `<div style="border:1px solid var(--brand-200); border-radius:12px; padding:12px; background:#FBFCFE;">
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start;">
+          ${img ? `<img src="${escapeHtmlLocal(img)}" alt="" style="width:180px; max-width:100%; aspect-ratio:2/1; object-fit:cover; border-radius:8px; background:#EEF1F6;">` : ''}
+          <div style="flex:1; min-width:200px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;"><b style="color:var(--brand-800); font-size:15px;">${escapeHtmlLocal(a.title || '')}</b>${pill(catText[cat], catColor[cat])}</div>
+            <div style="font-size:12px; color:#7A8499; margin-top:2px;">${escapeHtmlLocal(a.startDate || '—')} ~ ${escapeHtmlLocal(a.endDate || '—')}</div>
+            <div style="display:flex; gap:16px; margin-top:8px; flex-wrap:wrap;">
+              ${[[v, window.t('tutorAd.views', '曝光次數')], [c, window.t('tutorAd.clicks', '點擊次數')], [v ? (c / v * 100).toFixed(1) + '%' : '—', window.t('tutorAd.ctr', '點擊率')]].map(([n, l]) => `<div><div style="font-size:18px; font-weight:800; color:var(--brand-800);">${n}</div><div style="font-size:11px; color:#7A8499;">${l}</div></div>`).join('')}
+            </div>
+            <button class="btn btn-outline" type="button" style="font-size:12px; padding:4px 10px; margin-top:8px;" onclick="window.toggleTutorAdStats('${a.id}')">${window.t('tutorAd.viewStats', '查看詳細數據')}</button>
+          </div>
+        </div>
+        <div id="tad-stats-${a.id}" style="display:none;"></div>
+      </div>`;
+    }).join('') : `<p style="font-size:13px; color:#8A93A6;">${window.t('tutorAd.noAds', '你暫時未有刊登中的廣告。提交申請並獲批准後，廣告及成效數據會在這裏顯示。')}</p><div><button type="button" class="btn btn-primary" style="font-size:13px;" onclick="window.setTutorAdsTab('apply')">${window.t('tutorAd.tabApply', '申請廣告')}</button></div>`;
+    const statusText = (r) => r.status === 'approved' ? window.t('tutorAd.statusApproved', '已批准') : (r.status === 'rejected' ? window.t('tutorAd.statusRejected', '未獲批准') : window.t('tutorAd.statusPending', '審批中'));
+    const statusColor = (r) => r.status === 'approved' ? catColor.live : (r.status === 'rejected' ? catColor.off : catColor.scheduled);
+    const reqsHtml = reqs.length ? `<div style="display:flex; flex-direction:column; gap:8px;">${reqs.map((r) => `
+      <div style="border:1px solid #E3E7EF; border-radius:10px; padding:10px 12px; font-size:13px;">
+        <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;"><b style="color:var(--brand-800);">${escapeHtmlLocal(r.title)}</b>${pill(statusText(r), statusColor(r))}</div>
+        <div style="font-size:12px; color:#7A8499; margin-top:2px;">${r.createdAt ? new Date(r.createdAt).toLocaleDateString('zh-HK') : ''}　${window.t('tutorAd.monthsOpt', '{n} 個月').replace('{n}', r.months || 1)}　${escapeHtmlLocal((r.districts || []).map((d) => (window.translateDistrictName ? window.translateDistrictName(d) : d)).join('、'))}</div>
+        ${r.status === 'rejected' && r.rejectReason ? `<div style="color:#8a2f2f; margin-top:4px;">${window.t('feat.s11', '原因：')}${escapeHtmlLocal(r.rejectReason)}</div>` : ''}
+        ${r.status === 'pending' ? `<button class="btn btn-outline" style="font-size:12px; padding:2px 8px; margin-top:6px;" onclick="window.withdrawTutorAdRequest('${r.id}')">${window.t('tutorAd.withdraw', '撤回申請')}</button>` : ''}
+      </div>`).join('')}</div>` : `<p style="font-size:13px; color:#8A93A6;">${window.t('tutorAd.noReqs', '未有申請記錄')}</p>`;
+    const L = 'class="tp-label"';
+    const profileContact = '';
+    const formHtml = pendingN ? `<p style="font-size:13px; color:#6B7894;">${window.t('tutorAd.onePending', '你已有一個審批中的申請，處理後才可以再提交。')}</p>` : `
+      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin:0 0 10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜、教材中心、溫習室大廳、溫習室內及 Study with me 橫額，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
+      <div style="display:flex; flex-direction:column; gap:12px;">
         <div><label ${L}>${window.t('tutorAd.fTitle', '廣告標題 *')}</label><input id="tad-title" class="input-field" maxlength="40"></div>
         <div><label ${L}>${window.t('tutorAd.fBody', '內容（最多 120 字）')}</label><textarea id="tad-body" class="input-field" rows="2" maxlength="120"></textarea></div>
-        <div><label ${L}>${window.t('tutorAd.fContact', '聯絡方式 *')}</label><input id="tad-contact" class="input-field" maxlength="60" value="${escapeHtmlLocal(document.getElementById('tp-contact') ? document.getElementById('tp-contact').value : '')}"></div>
-        <div><label ${L}>${window.t('tutorAd.fLink', '連結（可留空，必須以 https:// 開頭）')}</label><input id="tad-link" class="input-field" maxlength="300" placeholder="https://"></div>
-        <div><label ${L}>${window.t('tutorAd.fDistricts', '顯示地區 *')}</label><div id="tad-districts-picker"></div><input type="hidden" id="tad-districts" value="${escapeHtmlLocal(document.getElementById('tp-districts') ? document.getElementById('tp-districts').value : '')}"></div>
+        <div><label ${L}>${window.t('tutorAd.fContact', '聯絡方式 *')}</label><input id="tad-contact" class="input-field" maxlength="60" value="${escapeHtmlLocal(profileContact)}"></div>
+        <div><label ${L}>${window.t('tutorAd.fLink', '連結（可留空，必須以 https:// 開頭）')}</label><input id="tad-link" class="input-field" maxlength="300" placeholder="https://"><p class="tp-hint">${window.t('tutorAd.linkHint', '填寫連結後，廣告會顯示「了解更多」按鈕；廣告亦會顯示「查看導師」按鈕，直接打開你的導師頁面。')}</p></div>
+        <div><label ${L}>${window.t('tutorAd.fDistricts', '顯示地區 *')}</label><div id="tad-districts-picker"></div><input type="hidden" id="tad-districts" value=""></div>
         <div><label ${L}>${window.t('tutorAd.fMonths', '刊登月數 *')}</label>
-          <select id="tad-months" class="input-field">${[1, 2, 3, 6, 12].map((m) => `<option value="${m}">${window.t('tutorAd.monthsOpt', '{n} 個月').replace('{n}', m)}</option>`).join('')}</select></div>
+          <select id="tad-months" class="input-field" style="max-width:200px;">${[1, 2, 3, 6, 12].map((m) => `<option value="${m}">${window.t('tutorAd.monthsOpt', '{n} 個月').replace('{n}', m)}</option>`).join('')}</select></div>
+        <p class="tp-hint" style="margin:0;">${window.t('tutorAd.imageHint', '廣告圖片（橫向 2:1，建議 1200 × 600 像素）請於我們聯絡你時提供。')}</p>
         <div><button class="btn btn-primary" type="button" id="tad-submit" onclick="window.submitTutorAdRequest()">${window.t('tutorAd.submit', '提交廣告申請')}</button></div>
-      </div>`}`;
-    if (!hasPending && typeof window.renderRegDistrictPicker === 'function') window.renderRegDistrictPicker('tad-districts-picker', 'tad-districts');
+      </div>`;
+    const tabBtn = (k, label, n) => `<button type="button" class="room-subject-tab-btn${tadTab === k ? ' active' : ''}" id="tad-tabbtn-${k}" onclick="window.setTutorAdsTab('${k}')" style="flex:1; text-align:center;">${label}${n ? `<span style="margin-left:6px; font-size:11px; font-weight:bold; padding:0 7px; border-radius:999px; background:#E0A52B; color:#fff;">${n}</span>` : ''}</button>`;
+    const pane = (k, title, body) => `<div id="tad-pane-${k}" class="card" style="${tadTab === k ? '' : 'display:none;'}"><div style="font-size:16px; font-weight:800; color:var(--brand-800); margin-bottom:10px;">${title}</div>${body}</div>`;
+    panel.innerHTML = `
+      ${window.tutorAdsEnabled !== true ? `<div class="card" style="background:#FFF7E6; color:#8a6d1f; font-size:13px;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</div>` : ''}
+      <div class="card" style="background:transparent; box-shadow:none; padding:0;"><div class="tm-stats" style="display:flex; gap:10px; flex-wrap:wrap;">
+        ${kpi(liveN, window.t('tutorAd.adLive', '刊登中'))}${kpi(pendingN, window.t('tutorAd.statusPending', '審批中'))}${kpi(totViews, window.t('tutorAd.views', '曝光次數'))}${kpi(totClicks, window.t('tutorAd.clicks', '點擊次數'))}
+      </div></div>
+      <div style="display:flex; gap:6px; margin:4px 0 12px;">
+        ${tabBtn('ads', window.t('tutorAd.myAdsTitle', '我的廣告'), 0)}${tabBtn('reqs', window.t('tutorAd.reqsTitle', '申請記錄'), pendingN)}${tabBtn('apply', window.t('tutorAd.tabApply', '申請廣告'), 0)}
+      </div>
+      ${pane('ads', window.t('tutorAd.myAdsTitle', '我的廣告'), `<div style="display:flex; flex-direction:column; gap:10px;">${adsHtml}</div>`)}
+      ${pane('reqs', window.t('tutorAd.reqsTitle', '申請記錄'), reqsHtml)}
+      ${pane('apply', window.t('tutorAd.title', '申請地區補習廣告'), formHtml)}`;
+    if (!pendingN) {
+      // 預設帶入導師檔案的電話及任教區域
+      try {
+        const tSnap = await window.fs.getDoc(window.fs.doc(window.db, 'tutors', window.currentUser.uid));
+        const t = tSnap.exists() ? tSnap.data() : {};
+        const c = document.getElementById('tad-contact');
+        if (c && !c.value && t.publicContact) c.value = t.publicContact;
+        const dh = document.getElementById('tad-districts');
+        if (dh && !dh.value && Array.isArray(t.districts)) dh.value = t.districts.join('、');
+      } catch (e) {}
+      if (typeof window.renderRegDistrictPicker === 'function') window.renderRegDistrictPicker('tad-districts-picker', 'tad-districts');
+    }
   };
+  // 舊名稱保留（其他地方仍可能呼叫）
+  window.renderTutorAdRequestSection = function() { return window.renderTutorAdsTab(); };
 
   window.submitTutorAdRequest = async function() {
     const val = (id) => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
@@ -672,6 +799,7 @@ window.applyRoleBasedSidebar = function() {
         createdAt: Date.now(),
       });
       window.showToast(window.t('tutorAd.submitted', '已提交廣告申請，我們會盡快聯絡你'), '');
+      tadTab = 'reqs';
       window.renderTutorAdRequestSection();
     } catch (err) {
       window.showToast(window.friendlyErrorText ? window.friendlyErrorText(err) : (err.message || err), '❌');

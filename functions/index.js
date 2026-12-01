@@ -3992,6 +3992,74 @@ exports.requestSchoolEmailCode = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, asyn
   return { ok: true };
 });
 
+// ===================== v1.263.0：廣告統計（recordAdEvent） =====================
+// 學生睇到或者撳廣告時由前端呼叫。伺服器讀取該學生的年級、學校地區、年齡及帳戶類型，
+// 只係將「總數」加 1（tutorAdStats/{adId}/days/{香港日期}），唔會記錄邊個睇過或撳過。
+// 同時更新 tutorAds/{adId} 的 views／clicks 總數（導師及後台列表用）。
+// 防止濫用：每個伺服器實例記住每個帳戶每小時最多 300 次（只喺記憶體，唔額外寫入資料庫）。
+const adEventCounter = new Map();
+const adAdminIdsCache = { ids: null, at: 0 };
+const AD_PLACEMENTS = ["leaderboard", "tutorDirectory", "roomLobby", "roomBanner", "streamBanner"];
+function adAgeBand(u) {
+  const age = userAgeYears(u);
+  if (age == null) return "unknown";
+  if (age <= 14) return "le14";
+  if (age <= 17) return "15to17";
+  return "ge18";
+}
+function adStatKey(v, fallback) {
+  const s = String(v || "").trim().replace(/[.~*/[\]`]/g, "").slice(0, 30);
+  return s || fallback;
+}
+exports.recordAdEvent = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
+  const d = request.data || {};
+  const adId = typeof d.adId === "string" ? d.adId : "";
+  const type = d.type === "click" ? "click" : (d.type === "view" ? "view" : "");
+  const placement = AD_PLACEMENTS.includes(d.placement) ? d.placement : "other";
+  const unique = d.unique === true;
+  if (!/^[A-Za-z0-9]{5,40}$/.test(adId) || !type) throw new HttpsError("invalid-argument", "資料不正確");
+  const now = Date.now();
+  const rec = adEventCounter.get(uid);
+  if (rec && now - rec.start < 3600 * 1000) {
+    if (rec.n >= 300) return { ok: false };
+    rec.n++;
+  } else {
+    adEventCounter.set(uid, { start: now, n: 1 });
+    if (adEventCounter.size > 5000) adEventCounter.clear();
+  }
+  const [adSnap, userSnap] = await Promise.all([db.doc(`tutorAds/${adId}`).get(), db.doc(`users/${uid}`).get()]);
+  if (!adSnap.exists || adSnap.data().active !== true) return { ok: false };
+  const u = userSnap.exists ? userSnap.data() : {};
+  // 管理員預覽唔計
+  if (u.loginId) {
+    if (!adAdminIdsCache.ids || now - adAdminIdsCache.at > 10 * 60 * 1000) {
+      adAdminIdsCache.ids = await db.doc("admin_config/adminIds").get().then((x) => (x.exists ? x.data().ids || [] : [])).catch(() => []);
+      adAdminIdsCache.at = now;
+    }
+    if (adAdminIdsCache.ids.includes(u.loginId)) return { ok: true, skipped: true };
+  }
+  const day = new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  const inc = admin.firestore.FieldValue.increment(1);
+  const metric = type === "click" ? "clicks" : "views";
+  const stat = { day, updatedAt: now, [metric]: inc, byPlacement: { [placement]: { [metric]: inc } } };
+  // 人口分佈：觀看只計「當日第一次見到」（即觀看人數），點擊每次都計
+  if (type === "click" || unique) {
+    const m = type === "click" ? "clicks" : "uniques";
+    if (type === "view") stat.uniques = inc;
+    stat.byGrade = { [adStatKey(u.grade, "unknown")]: { [m]: inc } };
+    stat.byDistrict = { [adStatKey(u.district, "unknown")]: { [m]: inc } };
+    stat.byAge = { [adAgeBand(u)]: { [m]: inc } };
+    stat.byType = { [u.accountType === "tutor" ? "tutor" : (u.isSecondaryStudent === true ? "secondary" : "other")]: { [m]: inc } };
+  }
+  await Promise.all([
+    db.doc(`tutorAdStats/${adId}/days/${day}`).set(stat, { merge: true }),
+    db.doc(`tutorAds/${adId}`).update({ [metric]: inc }),
+  ]);
+  return { ok: true };
+});
+
 exports.verifySchoolEmailCode = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");

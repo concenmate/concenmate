@@ -3339,7 +3339,7 @@
 （六）審批導師申請及核實導師身份，包括經 Instagram 向申請人傳送確認訊息。
 直接促銷：本公司只會在取得閣下同意後，方會將閣下之個人資料用於直接促銷。如閣下於「我的帳戶」勾選「我願意接收補習導師及補習社的資訊」，本公司會使用閣下之地區、年級及科目，在本服務內向閣下提供經本公司審核之補習導師、補習社及學習資源之資訊。閣下可於註冊時或日後於「我的帳戶」選擇是否同意。本公司不會將閣下之個人資料提供予任何補習導師、補習社或其他第三方作直接促銷之用。閣下可隨時於「我的帳戶」取消勾選，或透過第十二條所載之聯絡方式通知本公司；本公司其後將停止將閣下之個人資料用於直接促銷，閣下無須支付任何費用。除上述情況外，本公司不會將閣下之個人資料用於任何其他直接促銷。
 
-廣告：本服務或會在部分頁面（例如溫習排行榜、教材中心及溫習室大廳）顯示標明為「廣告」之補習服務廣告。此類廣告一般按該頁面所顯示之內容（例如所顯示之地區）選取；只有在閣下選擇同意接收補習資訊後，本服務方會按閣下學校所在地區選取地區廣告，閣下可隨時於「我的帳戶」取消同意。本公司不會將閣下之個人資料提供予廣告客戶。廣告之曝光及點擊次數只作整體統計，不會記錄瀏覽或點擊者身份。
+廣告：本服務或會在部分頁面（例如溫習排行榜、教材中心及溫習室大廳）顯示標明為「廣告」之補習服務廣告。此類廣告一般按該頁面所顯示之內容（例如所顯示之地區）選取；只有在閣下選擇同意接收補習資訊後，本服務方會按閣下學校所在地區選取地區廣告，閣下可隨時於「我的帳戶」取消同意。本公司不會將閣下之個人資料提供予廣告客戶。廣告之曝光及點擊次數只作整體統計：本服務會按年級、學校所在地區、年齡組別及帳戶類型計算觀看及點擊廣告之總人次，只保存統計總數，不會記錄任何個別使用者曾瀏覽或點擊哪一則廣告，亦不會向廣告客戶提供可識別個人身份之資料。
 
 # 第五條　向其他使用者公開之資料
 為提供社交功能，下列資料會向本服務之其他使用者公開：閣下之顯示名稱、公開 ID、頭像、年級、喜愛及不喜愛之科目、累積溫習時數、經驗值、等級、帳戶類型，以及粉絲及追蹤人數。閣下之學校於個人檔案中只向閣下之好友顯示；惟如閣下已填寫學校，閣下之顯示名稱、頭像、年級及溫習時數會出現於所屬學校及地區之溫習排行榜，因此其他使用者可從排行榜得知閣下所屬之學校及地區。閣下之溫習相片預設只向閣下本人及閣下之好友顯示；如閣下於「我的帳戶」中將溫習相片設定為公開，則所有已登入之使用者均可查看。閣下於疑難解答區發佈之提問、回答及所附相片，會向所有已登入之使用者公開。
@@ -3669,6 +3669,7 @@
       const soonStr = soon.toISOString().slice(0, 10);
       const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
       let liveCount = 0, soonCount = 0, paidThisMonth = 0, unpaidTotal = 0;
+      const catCount = { all: adminTutorAdsList.length, live: 0, scheduled: 0, ended: 0, off: 0 };
       const rows = adminTutorAdsList.map(a => {
         const ds = (a.districts || []).length ? a.districts.map(translateDist).join('、') : tA('allHk', '全港');
         const expired = a.endDate && a.endDate < today;
@@ -3685,7 +3686,9 @@
         const status = !a.active ? tA('statusOff', '已停用') : (expired ? tA('statusExpired', '已過期') : (a.startDate && a.startDate > today ? tA('statusScheduled', '未開始') : tA('statusOn', '刊登中')));
         const tag = (txt, bg, fg) => `<span style="font-size:11px; font-weight:bold; padding:1px 7px; border-radius:999px; background:${bg}; color:${fg}; margin-left:4px;">${txt}</span>`;
         const feeHtml = fee ? `HK$${fee} ${bill.paid ? tag(tA('billPaid', '已收款'), '#E3E9F6', '#344976') : tag(tA('billUnpaid', '未收款'), '#F8E4D8', '#9A4B1E')}` : tA('billNone', '未設定');
-        return `<div style="display:flex; gap:12px; align-items:flex-start; padding:10px 12px; border:1px solid ${expSoon ? '#E8C9A0' : '#E9EDF5'}; border-radius:10px; background:#fff;">
+        const cat = !a.active ? 'off' : (expired ? 'ended' : (a.startDate && a.startDate > today ? 'scheduled' : 'live'));
+        catCount[cat]++;
+        return `<div class="admin-ad-row" data-adcat="${cat}" data-adtext="${adEsc(((a.title || '') + ' ' + (a.advertiser || '')).toLowerCase())}" style="display:${adAdminRowVisible(cat, ((a.title || '') + ' ' + (a.advertiser || '')).toLowerCase()) ? 'flex' : 'none'}; gap:12px; align-items:flex-start; padding:10px 12px; border:1px solid ${expSoon ? '#E8C9A0' : '#E9EDF5'}; border-radius:10px; background:#fff;">
           <div style="flex:1; min-width:0;">
             <div style="font-weight:bold; color:#29395C;">${adEsc(a.title)} <span style="font-size:12px; color:#888; font-weight:normal;">${adEsc(a.advertiser || '')}</span>${expSoon ? tag(tA('expSoon', '7 日內到期'), '#FBEBD3', '#8A5A12') : ''}${a.tutorUid ? tag(tA('linkedTutor', '已連結導師頁'), '#EEF1F8', '#4A68A8') : ''}</div>
             <div style="font-size:12px; color:#666; margin-top:2px;">${tA('colDistricts', '地區：')}${adEsc(ds)}　${tA('colDates', '日期：')}${adEsc(a.startDate || '—')} ~ ${adEsc(a.endDate || '—')}</div>
@@ -3694,7 +3697,9 @@
             <div style="font-size:12px; color:#666;">${tA('colFee', '收費：')}${feeHtml}</div>
           </div>
           <div style="display:flex; flex-direction:column; gap:4px;">
+            <button class="btn btn-primary" style="padding:3px 10px; font-size:12px;" onclick="window.adminShowAdStats(${JSON.stringify(a.id).replace(/"/g, '&quot;')})">${tA('stats', '數據')}</button>
             <button class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.adminEditTutorAd(${JSON.stringify(a.id).replace(/"/g, '&quot;')})">${tA('edit', '編輯')}</button>
+            <button class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.adminDuplicateTutorAd(${JSON.stringify(a.id).replace(/"/g, '&quot;')})">${tA('duplicate', '複製續期')}</button>
             <button class="btn btn-outline" style="padding:3px 10px; font-size:12px; color:#A33A2F;" onclick="window.adminDeleteTutorAd(${JSON.stringify(a.id).replace(/"/g, '&quot;')})">${tA('delete', '刪除')}</button>
           </div>
         </div>`;
@@ -3703,7 +3708,7 @@
       panel.innerHTML = `
         <div class="card" style="padding:16px;">
           <h3 style="margin:0 0 6px;">${tA('title', '地區補習廣告')}</h3>
-          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜之中（第 5 名之後一格，之後每 10 名一格）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格），每頁最多 3 格，以及溫習室內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘按「權重」隨機輪流顯示（溫習室內橫額每次隨機揀，指定地區廣告機會加倍）；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
+          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜之中（第 5 名之後一格，之後每 10 名一格）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格），每頁最多 3 格，以及溫習室及 Study with me 內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘按「權重」隨機輪流顯示（溫習室內橫額每次隨機揀，指定地區廣告機會加倍）；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
           <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #E9EDF5; border-radius:10px; background:#F7FAFD; max-width:560px; cursor:pointer;">
             <input type="checkbox" ${enabled ? 'checked' : ''} style="width:18px; height:18px;" onchange="window.adminSetTutorAdsEnabled(this.checked, this)">
             <span style="flex:1;"><strong style="color:#29395C;">${tA('enableLabel', '對所有用戶開放地區廣告')}</strong><br><span style="font-size:12px; color:#888;">${tA('enableHint', '未開放時，只有管理員會在排行榜見到廣告預覽（標示「管理員預覽」）。')}</span></span>
@@ -3743,6 +3748,11 @@
                 </div>
               </div>`).join('')}</div></div>` : ''}
           <div id="admin-tutorads-form"></div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:4px 0 10px; max-width:720px;">
+            ${[['all', tA('fltAll', '全部')], ['live', tA('statusOn', '刊登中')], ['scheduled', tA('statusScheduled', '未開始')], ['ended', tA('fltEnded', '已完結')], ['off', tA('statusOff', '已停用')]].map(([k, l]) =>
+              `<button type="button" class="btn ${adminAdFilter === k ? 'btn-primary' : 'btn-outline'} admin-ad-flt" data-flt="${k}" style="font-size:12px; padding:3px 10px;" onclick="window.adminSetAdFilter('${k}')">${l}（${catCount[k]}）</button>`).join('')}
+            <input type="search" class="input-field" placeholder="${adEsc(tA('searchPh', '搜尋標題或廣告客戶'))}" value="${adEsc(adminAdSearch)}" oninput="window.adminSetAdSearch(this.value)" style="flex:1; min-width:160px; margin:0; padding:6px 10px; font-size:13px;">
+          </div>
           <div style="display:flex; flex-direction:column; gap:8px; max-width:720px;">${rows}</div>
         </div>`;
       renderAdminTutorAdForm();
@@ -3750,6 +3760,186 @@
 
     let adminTutorAdRequests = [];
     let adminTutorAdBilling = {};
+    // v1.263.0：廣告列表篩選（全部／刊登中／未開始／已完結／已停用）及搜尋
+    let adminAdFilter = 'all';
+    let adminAdSearch = '';
+    function adAdminRowVisible(cat, text) {
+      return (adminAdFilter === 'all' || adminAdFilter === cat) && (!adminAdSearch || text.includes(adminAdSearch));
+    }
+    function applyAdAdminFilter() {
+      document.querySelectorAll('.admin-ad-row').forEach(el => {
+        el.style.display = adAdminRowVisible(el.getAttribute('data-adcat'), el.getAttribute('data-adtext') || '') ? 'flex' : 'none';
+      });
+      document.querySelectorAll('.admin-ad-flt').forEach(b => {
+        const on = b.getAttribute('data-flt') === adminAdFilter;
+        b.classList.toggle('btn-primary', on);
+        b.classList.toggle('btn-outline', !on);
+      });
+    }
+    window.adminSetAdFilter = function(k) { adminAdFilter = k; applyAdAdminFilter(); };
+    window.adminSetAdSearch = function(v) { adminAdSearch = String(v || '').trim().toLowerCase(); applyAdAdminFilter(); };
+
+    // v1.263.0：複製續期——用同一個廣告內容開一個新廣告，日期由今日開始、長度同原本一樣
+    window.adminDuplicateTutorAd = function(id) {
+      const src = adminTutorAdsList.find(x => x.id === id);
+      if (!src) return;
+      const days = (src.startDate && src.endDate) ? Math.max(1, Math.round((new Date(src.endDate) - new Date(src.startDate)) / 86400000)) : 30;
+      const start = adTodayStr();
+      const e = new Date(); e.setDate(e.getDate() + days);
+      const end = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0');
+      const copy = Object.assign({}, src);
+      ['id', 'createdAt', 'views', 'clicks', 'fromRequestId', 'feeHkd', 'paid', 'paidAt', 'billNote', 'updatedAt'].forEach(k => { delete copy[k]; });
+      copy.startDate = start;
+      copy.endDate = end;
+      copy.active = true;
+      adminTutorAdEditing = copy;
+      renderAdminTutorAdForm();
+      const f = document.getElementById('admin-tutorads-form');
+      if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.showToast(tA('duplicated', '已複製廣告內容，請檢查日期及收費後按「儲存廣告」'), '');
+    };
+
+    // ===================== v1.263.0：廣告數據（每日統計及受眾分佈） =====================
+    const AD_AGE_LABELS = { le14: ['ageLe14', '14 歲或以下'], '15to17': ['age15to17', '15–17 歲'], ge18: ['ageGe18', '18 歲或以上'], unknown: ['unknown', '未知'] };
+    const AD_TYPE_LABELS = { secondary: ['typeSecondary', '中學生帳戶'], other: ['typeOther', '一般帳戶'], tutor: ['typeTutor', '導師帳戶'], unknown: ['unknown', '未知'] };
+    let adStatsState = null;
+    window.adminShowAdStats = async function(id) {
+      const ad = adminTutorAdsList.find(x => x.id === id);
+      if (!ad) return;
+      let box = document.getElementById('admin-ad-stats-modal');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'admin-ad-stats-modal';
+        box.style.cssText = 'position:fixed; inset:0; z-index:10050; background:rgba(20,28,48,0.45); display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:24px 12px;';
+        box.addEventListener('click', (ev) => { if (ev.target === box) window.adminCloseAdStats(); });
+        document.body.appendChild(box);
+      }
+      box.style.display = 'flex';
+      box.innerHTML = `<div style="background:#fff; border-radius:14px; width:min(860px, 100%); padding:20px; color:#999; text-align:center;">${tA('loading', '載入中…')}</div>`;
+      let days = [];
+      try {
+        const snap = await window.fs.getDocs(window.fs.collection(window.db, 'tutorAdStats', id, 'days'));
+        days = snap.docs.map(d => Object.assign({ day: d.id }, d.data())).sort((a, b) => a.day.localeCompare(b.day));
+      } catch (e) {
+        box.innerHTML = `<div style="background:#fff; border-radius:14px; width:min(860px, 100%); padding:20px; color:#A33A2F;">${tA('loadFailed', '載入失敗：')}${adEsc(e.message || e)}</div>`;
+        return;
+      }
+      adStatsState = { ad, days, range: 'all' };
+      renderAdStatsModal();
+    };
+    window.adminCloseAdStats = function() {
+      const box = document.getElementById('admin-ad-stats-modal');
+      if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+      adStatsState = null;
+    };
+    window.adminSetAdStatsRange = function(r) { if (adStatsState) { adStatsState.range = r; renderAdStatsModal(); } };
+    function adStatsFilteredDays() {
+      const st = adStatsState;
+      if (st.range === 'all') return st.days;
+      const n = st.range === '7' ? 7 : 30;
+      const d = new Date(); d.setDate(d.getDate() - (n - 1));
+      const from = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      return st.days.filter(x => x.day >= from);
+    }
+    function sumBreakdown(days, field, metric) {
+      const out = {};
+      days.forEach(d => {
+        const m = d[field] || {};
+        Object.keys(m).forEach(k => { out[k] = (out[k] || 0) + Number((m[k] || {})[metric] || 0); });
+      });
+      return out;
+    }
+    function adBarsHtml(title, obj, labelFn, opts) {
+      const entries = Object.entries(obj).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      const limit = (opts && opts.limit) || 12;
+      const total = entries.reduce((t, [, v]) => t + v, 0);
+      const shown = entries.slice(0, limit);
+      const rest = entries.slice(limit).reduce((t, [, v]) => t + v, 0);
+      if (rest > 0) shown.push(['__rest', rest]);
+      const max = shown.reduce((m, [, v]) => Math.max(m, v), 0) || 1;
+      const body = shown.length ? shown.map(([k, v]) => `
+        <div style="display:grid; grid-template-columns:110px 1fr 76px; gap:8px; align-items:center; font-size:12px; margin:4px 0;">
+          <span style="color:#4A5670; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${adEsc(k === '__rest' ? tA('others', '其他') : labelFn(k))}">${adEsc(k === '__rest' ? tA('others', '其他') : labelFn(k))}</span>
+          <span style="background:#EEF1F6; border-radius:999px; height:10px; overflow:hidden;"><span style="display:block; height:100%; width:${Math.max(2, v / max * 100).toFixed(1)}%; background:${(opts && opts.color) || '#6F8FC9'}; border-radius:999px;"></span></span>
+          <span style="color:#29395C; text-align:right;">${v}（${(v / total * 100).toFixed(0)}%）</span>
+        </div>`).join('') : `<p style="font-size:12px; color:#999; margin:6px 0;">${tA('noData', '暫時未有數據')}</p>`;
+      return `<div style="border:1px solid #E9EDF5; border-radius:12px; padding:12px 14px; background:#fff;">
+        <div style="font-weight:bold; color:#29395C; font-size:14px; margin-bottom:6px;">${title}</div>${body}</div>`;
+    }
+    function adLineChartSvg(days) {
+      if (!days.length) return `<p style="font-size:12px; color:#999; margin:6px 0;">${tA('noData', '暫時未有數據')}</p>`;
+      const W = 760, H = 200, L = 36, R = 10, T = 10, B = 26;
+      const series = [['views', '#6F8FC9', tA('kViews', '曝光')], ['uniques', '#29395C', tA('kUniques', '觀看人數')], ['clicks', '#E0A52B', tA('kClicks', '點擊')]];
+      const max = Math.max(1, ...days.map(d => Math.max(Number(d.views || 0), Number(d.uniques || 0), Number(d.clicks || 0))));
+      const x = (i) => L + (days.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (days.length - 1));
+      const y = (v) => T + (H - T - B) * (1 - v / max);
+      const grid = [0, 0.5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="#EEF1F6"/><text x="${L - 6}" y="${y(max * f) + 4}" font-size="10" text-anchor="end" fill="#8A93A6">${Math.round(max * f)}</text>`).join('');
+      const step = Math.max(1, Math.ceil(days.length / 8));
+      const xl = days.map((d, i) => (i % step === 0 || i === days.length - 1) ? `<text x="${x(i)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#8A93A6">${d.day.slice(5)}</text>` : '').join('');
+      const lines = series.map(([k, c]) => {
+        const pts = days.map((d, i) => `${x(i).toFixed(1)},${y(Number(d[k] || 0)).toFixed(1)}`).join(' ');
+        const dots = days.length <= 31 ? days.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(d[k] || 0)).toFixed(1)}" r="2.5" fill="${c}"><title>${d.day}：${Number(d[k] || 0)}</title></circle>`).join('') : '';
+        return `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>${dots}`;
+      }).join('');
+      const legend = series.map(([, c, l]) => `<span style="display:inline-flex; align-items:center; gap:4px; margin-right:12px;"><span style="width:12px; height:3px; background:${c}; display:inline-block; border-radius:2px;"></span>${l}</span>`).join('');
+      return `<div style="font-size:12px; color:#4A5670; margin-bottom:4px;">${legend}</div><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${grid}${lines}${xl}</svg>`;
+    }
+    function renderAdStatsModal() {
+      const box = document.getElementById('admin-ad-stats-modal');
+      const st = adStatsState;
+      if (!box || !st) return;
+      const ad = st.ad;
+      const days = adStatsFilteredDays();
+      const tot = (k) => days.reduce((t, d) => t + Number(d[k] || 0), 0);
+      const views = tot('views'), uniques = tot('uniques'), clicks = tot('clicks');
+      const translateDist = window.translateDistrictName || ((n) => n);
+      const plLabel = (k) => { const o = AD_PLACEMENT_OPTIONS.find(([v]) => v === k); return o ? tA(o[1], o[2]) : tA('others', '其他'); };
+      const kpi = (n, l) => `<div style="flex:1; min-width:120px; background:#F7FAFD; border:1px solid #E9EDF5; border-radius:10px; padding:10px 12px;"><div style="font-size:20px; font-weight:800; color:#29395C;">${n}</div><div style="font-size:12px; color:#6B7894;">${l}</div></div>`;
+      const rangeBtn = (k, l) => `<button type="button" class="btn ${st.range === k ? 'btn-primary' : 'btn-outline'}" style="font-size:12px; padding:3px 10px;" onclick="window.adminSetAdStatsRange('${k}')">${l}</button>`;
+      box.innerHTML = `<div style="background:#fff; border-radius:14px; width:min(860px, 100%); padding:18px 20px; box-shadow:0 20px 50px rgba(20,28,48,0.25);">
+        <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+          <div style="min-width:0;">
+            <div style="font-size:18px; font-weight:800; color:#29395C;">${adEsc(ad.title || '')}</div>
+            <div style="font-size:12px; color:#6B7894; margin-top:2px;">${adEsc(ad.advertiser || '')}　${adEsc(ad.startDate || '—')} ~ ${adEsc(ad.endDate || '—')}</div>
+          </div>
+          <button type="button" onclick="window.adminCloseAdStats()" style="border:none; background:#F2F4F8; width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:16px; color:#4A5670;">×</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin:12px 0;">
+          ${rangeBtn('all', tA('rangeAll', '全部期間'))}${rangeBtn('30', tA('range30', '最近 30 日'))}${rangeBtn('7', tA('range7', '最近 7 日'))}
+          <button type="button" class="btn btn-outline" style="font-size:12px; padding:3px 10px; margin-left:auto;" onclick="window.adminExportAdStatsCsv()">${tA('exportCsv', '匯出 CSV')}</button>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          ${kpi(views, tA('kViews', '曝光'))}${kpi(uniques, tA('kUniques', '觀看人數'))}${kpi(clicks, tA('kClicks', '點擊'))}${kpi(views ? (clicks / views * 100).toFixed(1) + '%' : '—', tA('kCtr', '點擊率'))}
+        </div>
+        <div style="border:1px solid #E9EDF5; border-radius:12px; padding:12px 14px; margin-top:12px;">
+          <div style="font-weight:bold; color:#29395C; font-size:14px; margin-bottom:6px;">${tA('dailyTrend', '每日走勢')}</div>
+          ${adLineChartSvg(days)}
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin-top:12px;">
+          ${adBarsHtml(tA('byPlacementViews', '各位置曝光'), sumBreakdown(days, 'byPlacement', 'views'), plLabel)}
+          ${adBarsHtml(tA('byPlacementClicks', '各位置點擊'), sumBreakdown(days, 'byPlacement', 'clicks'), plLabel, { color: '#E0A52B' })}
+          ${adBarsHtml(tA('byGrade', '年級（觀看人數）'), sumBreakdown(days, 'byGrade', 'uniques'), (k) => k === 'unknown' ? tA('notFilled', '未填') : (window.translateGradeName ? window.translateGradeName(k) : k))}
+          ${adBarsHtml(tA('byAge', '年齡層（觀看人數）'), sumBreakdown(days, 'byAge', 'uniques'), (k) => AD_AGE_LABELS[k] ? tA(AD_AGE_LABELS[k][0], AD_AGE_LABELS[k][1]) : k)}
+          ${adBarsHtml(tA('byDistrict', '學校地區（觀看人數）'), sumBreakdown(days, 'byDistrict', 'uniques'), (k) => k === 'unknown' ? tA('notFilled', '未填') : translateDist(k), { limit: 10 })}
+          ${adBarsHtml(tA('byType', '帳戶類型（觀看人數）'), sumBreakdown(days, 'byType', 'uniques'), (k) => AD_TYPE_LABELS[k] ? tA(AD_TYPE_LABELS[k][0], AD_TYPE_LABELS[k][1]) : k)}
+        </div>
+        <p style="font-size:12px; color:#8A93A6; line-height:1.7; margin:12px 0 0;">${tA('statsNote', '曝光：廣告每出現一次計一次；觀看人數：同一部裝置每日只計一次；年級、年齡層、地區及帳戶類型按觀看人數計算。只保存統計總數，不會記錄個別同學。管理員預覽不計算在內；v1.263.0 之前的曝光只有總數，沒有每日及分佈數據。')}</p>
+      </div>`;
+    }
+    window.adminExportAdStatsCsv = function() {
+      const st = adStatsState;
+      if (!st) return;
+      const days = adStatsFilteredDays();
+      const head = [tA('csvDate', '日期'), tA('kViews', '曝光'), tA('kUniques', '觀看人數'), tA('kClicks', '點擊')];
+      const lines = [head.join(',')].concat(days.map(d => [d.day, Number(d.views || 0), Number(d.uniques || 0), Number(d.clicks || 0)].join(',')));
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ad-stats-' + String(st.ad.title || st.ad.id).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
     function adTodayStr() {
       const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -3759,6 +3949,7 @@
       ['tutorDirectory', 'plTutorDirectory', '教材中心'],
       ['roomLobby', 'plRoomLobby', '溫習室大廳'],
       ['roomBanner', 'plRoomBanner', '溫習室內橫額'],
+      ['streamBanner', 'plStreamBanner', 'Study with me 橫額'],
     ];
     // v1.261.0：即場預覽溫習室內橫額（唔使入房等 5 分鐘）
     window.adminPreviewRoomBanner = async function() {

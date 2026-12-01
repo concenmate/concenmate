@@ -252,6 +252,9 @@
       if (tabId === 'tutor-materials' && typeof window.renderTutorMaterialsTab === 'function') {
         window.renderTutorMaterialsTab();
       }
+      if (tabId === 'tutor-ads' && typeof window.renderTutorAdsTab === 'function') {
+        window.renderTutorAdsTab();
+      }
       if (tabId === 'tutor-profile' && typeof window.renderTutorProfileTab === 'function') {
         window.renderTutorProfileTab();
       }
@@ -372,6 +375,7 @@
             document.documentElement.classList.remove('nav-config-pending');
             window.applyNavVisibility();
             if (typeof window.onNavVisibilityChanged === 'function') window.onNavVisibilityChanged();
+            if (typeof window.updateTutorAdsNav === 'function') window.updateTutorAdsNav();
           },
           (err) => {
             // 登出之後會因為冇權限讀而斷線，清返，下次登入再開過
@@ -3480,12 +3484,35 @@
       adPickCache[key] = { ids: picked.map(a => a.id), at: Date.now(), n };
       return picked;
     }
-    function countAdViews(list) {
+    // v1.263.0：曝光／點擊改由伺服器（recordAdEvent）統計，可以按年級、地區、年齡層計總數，
+    // 唔會記錄邊個睇過。曝光：每個分頁、每個位置、每個廣告計一次；
+    // 「觀看人數」：同一部裝置每個廣告每日只計一次（用本機記錄判斷）。
+    const adLastPlacement = {};
+    function sendAdEvent(adId, type, placement, unique) {
+      if (typeof window.callCloudFunction !== 'function') return;
+      window.callCloudFunction('recordAdEvent', { adId, type, placement, unique: !!unique }).catch(() => {});
+    }
+    function adUniqueToday(adId) {
+      const key = 'cm_adu_' + adId + '_' + todayStr();
+      try {
+        if (localStorage.getItem(key)) return false;
+        localStorage.setItem(key, '1');
+        // 清走舊日子嘅記錄
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('cm_adu_') && !k.endsWith('_' + todayStr())) localStorage.removeItem(k);
+        }
+      } catch (e) {}
+      return true;
+    }
+    function countAdViews(list, placement) {
+      list.forEach(a => { adLastPlacement[a.id] = placement; });
       if (!window.tutorAdsEnabled) return;
       list.forEach(a => {
-        if (tutorAdViewCounted.has(a.id)) return;
-        tutorAdViewCounted.add(a.id);
-        window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', a.id), { views: window.fs.increment(1) }).catch(() => {});
+        const k = a.id + '|' + placement;
+        if (tutorAdViewCounted.has(k)) return;
+        tutorAdViewCounted.add(k);
+        sendAdEvent(a.id, 'view', placement, adUniqueToday(a.id));
       });
     }
     function adCardHtml(a, preview, compact) {
@@ -3549,8 +3576,8 @@
           el.style.display = '';
           shownAll.push(a);
         });
+        countAdViews(shownAll.splice(0), pl);
       });
-      countAdViews(shownAll);
     };
     // 列表要插幾多個廣告格：第一格放喺第 firstAfter 項之後，之後每隔 every 項再放一格
     window.adSlotPositions = function(listLength, firstAfter, every) {
@@ -3568,16 +3595,23 @@
     // v1.261.1：時間改由後台設定（admin_config/navVisibility 嘅 roomAdFirstMin／roomAdEveryMin／roomAdSeconds）
     const roomAdCfg = () => window.roomAdSettings || { firstMin: 5, everyMin: 30, seconds: 20 };
     const roomAd = { since: 0, nextAt: 0, lastId: null, showing: false, tick: null };
-    function roomIsActive() {
+    // v1.264.0：溫習室（room）及 Study with me 直播頁（stream）都會彈出橫額
+    function adContext() {
       const el = document.getElementById('room-active');
-      return !!(el && el.style.display !== 'none');
+      if (el && el.style.display !== 'none') return 'room';
+      const st = document.getElementById('swm-stage');
+      if (st && st.isConnected && st.getClientRects().length > 0) return 'stream';
+      return '';
     }
+    function roomIsActive() { return !!adContext(); }
     function roomIsOnScreen() {
       // v1.261.2：全螢幕時 #room-active 係 position:fixed，offsetParent 會變 null，
       // 所以改用 getClientRects 判斷係咪真係顯示緊
-      const el = document.getElementById('room-active');
+      const ctx = adContext();
+      const el = document.getElementById(ctx === 'stream' ? 'swm-stage' : 'room-active');
       return !!(el && el.getClientRects().length > 0);
     }
+    const bannerPlacement = (ctx) => ctx === 'stream' ? 'streamBanner' : 'roomBanner';
     function hideRoomAdBanner() {
       const el = document.getElementById('room-ad-banner');
       if (roomAd.tick) { clearInterval(roomAd.tick); roomAd.tick = null; }
@@ -3597,7 +3631,8 @@
       const u = window.currentUser || {};
       const district = (u.tutorInfoOptIn === true && u.district) ? u.district : '';
       const today = todayStr();
-      const matched = ads.filter(a => adMatches(a, 'roomBanner', district, today));
+      const placement = (opts && opts.placement) || bannerPlacement(adContext());
+      const matched = ads.filter(a => adMatches(a, placement, district, today));
       if (!matched.length) return false;
       // v1.262.0：每次按權重隨機揀（指定地區廣告機會再加倍），盡量唔會連續兩次同一個，
       // 唔再固定由第一個開始輪，令每個廣告都有公平曝光
@@ -3621,7 +3656,7 @@
       const el = document.createElement('div');
       el.id = 'room-ad-banner';
       el.setAttribute('role', 'complementary');
-      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:10005; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
+      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:100005; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
       el.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
           <div style="display:flex; gap:6px; align-items:center;">
@@ -3661,11 +3696,12 @@
         cd();
       }, 1000);
       // 樣辦查看唔計曝光；正式開放後每個分頁每個廣告計一次
-      if (!preview) countAdViews([a]);
+      if (!preview) countAdViews([a], placement); else adLastPlacement[a.id] = placement;
       return true;
     };
     setInterval(() => {
-      if (!roomIsActive()) { roomAd.since = 0; if (roomAd.showing) hideRoomAdBanner(); return; }
+      const ctx = adContext();
+      if (!ctx || ctx !== roomAd.ctx) { roomAd.since = 0; roomAd.ctx = ctx; if (roomAd.showing) hideRoomAdBanner(); if (!ctx) return; }
       const now = Date.now();
       if (!roomAd.since) { roomAd.since = now; roomAd.nextAt = now + roomAdCfg().firstMin * 60 * 1000; return; }
       if (roomAd.showing || now < roomAd.nextAt) return;
@@ -3684,10 +3720,8 @@
         if (!/^https:\/\/[^\s"'<>`]+$/i.test(ad.linkUrl || '')) return;
         window.open(ad.linkUrl, '_blank', 'noopener');
       }
-      // 點擊次數（只係加 1，唔記錄邊個撳）
-      if (window.tutorAdsEnabled) {
-        window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', adId), { clicks: window.fs.increment(1) }).catch(() => {});
-      }
+      // 點擊次數（伺服器只計總數，唔記錄邊個撳）
+      if (window.tutorAdsEnabled) sendAdEvent(adId, 'click', adLastPlacement[adId] || 'other', false);
       // 未同意接收補習資訊的學生：撳廣告後問一次（每部裝置一次）
       const u = window.currentUser;
       let asked = false;
