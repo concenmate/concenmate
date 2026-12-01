@@ -842,109 +842,118 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
     };
     window.addEventListener('hashchange', () => { window.checkJoinRoomHashRoute(); });
 
-    // ===================== 🔑 忘記密碼（電郵重設） =====================
+    // ===================== 🔑 忘記密碼（電郵驗證碼重設） =====================
     // 帳號 ID 登入制度入面，Firebase Auth 真正嘅 email 係合成嘅
-    // `{id}@concenmate.local`（唔係用戶會睇到嘅嘢），所以完全冇辦法用
-    // Firebase 內建嘅 sendPasswordResetEmail()——嗰個一定會寄去嗰個合成、
-    // 唔存在嘅地址。要做到「用戶忘記密碼、自己憑登記電郵重設」，一定要
-    // 自己砌一套：
-    //   1) requestPasswordReset（Cloud Function）：畀個帳號 ID，用 Admin
-    //      SDK 查返 uid、登記電郵，生成一個一次性 token，存落
-    //      passwordResets/{token}（Firestore 規則寫死前端完全讀寫唔到，
-    //      淨係 Cloud Functions 嘅 Admin SDK 先掂得到）。因為呢一步用戶
-    //      仲未登入（冇 auth.uid），Firestore 規則做唔到「淨係自己改自己
-    //      個人資料」嗰種限制，一定要搬去 Cloud Function 用 Admin SDK 做。
-    //   2) 前端攞返 Cloud Function 傳返嚟嘅 token + 登記電郵，沿用返
-    //      window.sendVerificationEmail() 嗰個 EmailJS 樣式寄一封帶住
-    //      「#reset-password=token」連結嘅電郵（呢個樣式原本文字係講緊
-    //      「驗證電郵」，唔係度身訂造嘅「重設密碼」措辭，但暫時沿用一樣
-    //      嘅寄信方式，日後想要更貼切嘅文字可以喺 EmailJS 開多一個新樣式）。
-    //   3) 用戶撳個連結開返網站，唔使登入（都登入唔到，佢就係唔記得咗
-    //      密碼）就見到「設定新密碼」嘅彈窗，輸入新密碼提交後 call
-    //      confirmPasswordReset（Cloud Function），用 Admin SDK 嘅
-    //      admin.auth().updateUser() 強制幫佢個帳戶設定新密碼（呢一步都
-    //      一定要 Admin SDK，因為前端 SDK 淨係可以幫「而家已經登入緊」
-    //      嘅用戶改自己密碼，改唔到第二個未登入用戶嘅密碼）。
-    //   token 30 分鐘後失效、用完即棄，防止連結流出去俾第二個人執到都
-    //   仲用得。
-    // ✅ 已加返速率限制：同一個帳號 ID，1 小時內最多申請 5 次（見
-    // functions/index.js 嘅 checkRateLimit），防止俾人連環噉打
-    // requestPasswordReset 濫發電郵。超咗限制會拋 resource-exhausted，
-    // 落便個 catch 會將伺服器嘅提示訊息直接顯示畀用戶睇。
+    // `{id}@concenmate.local`，所以用唔到 Firebase 內建嘅 sendPasswordResetEmail()，
+    // 要由 Cloud Function（Admin SDK）寄驗證碼及更改密碼。速率限制：同一帳號 ID
+    // 每小時最多 5 次、每 60 秒最多 1 次；驗證碼最多試 5 次。
+    // v1.260.0：重設密碼改為「帳號 ID ＋ 6 位數字驗證碼」，電郵不再包含任何連結
+    // （近年詐騙連結多，用戶對電郵連結有戒心）。流程：
+    //   1) requestPasswordReset：寄驗證碼到帳戶登記電郵（唔透露帳號存唔存在）
+    //   2) 同一個網頁彈出「設定新密碼」：輸入驗證碼＋新密碼 → confirmPasswordReset
     window.handleForgotPasswordSubmit = async function(e) {
       e.preventDefault();
       const loginId = (document.getElementById('forgot-account-id').value || '').trim();
       if (!loginId) return;
-
       const btn = document.getElementById('forgot-password-submit-btn');
       if (btn) { btn.disabled = true; btn.innerText = window.t('common.processing', '處理中...'); }
-
       try {
-        // v1.198.0：重設密碼電郵而家由 Cloud Function 喺伺服器直接寄出，
-        // token 唔會再傳返前端（之前傳返嚟會俾人攞嚟盜用任何帳戶）。
         await window.callCloudFunction('requestPasswordReset', { loginId });
-        // 唔理呢個帳號 ID 實際存唔存在、有冇登記電郵，都顯示返一樣嘅
-        // 提示——避免俾人攞嚟逐個帳號 ID 咁試，反過嚟推斷邊個 ID 已經
-        // 有人用咗（呢個 app 嘅 usernames collection 本身雖然已經可以
-        // get 得到，但都冇必要喺呢度畀多一重確認）。
-        window.showToast(window.t('core.resetPasswordEmailSentGeneric', '如果此帳號 ID 存在並已登記電郵，重設密碼連結已經寄至該電郵信箱，請查看垃圾郵件夾'), '📧');
+        window.pendingPasswordResetLoginId = loginId;
         window.closeModal('modal-forgot-password');
+        const form = document.getElementById('reset-password-form');
+        if (form) form.reset();
+        window.openModal('modal-reset-password');
+        const codeEl = document.getElementById('reset-code');
+        if (codeEl) setTimeout(() => codeEl.focus(), 50);
+        startResetResendCooldown();
       } catch (error) {
         window.showToast(window.t('core.processFailedTemplate', '處理失敗：{error}').replace('{error}', window.friendlyErrorText(error)), '❌');
       } finally {
-        if (btn) { btn.disabled = false; btn.innerText = window.t('auth.forgotSubmitBtn', '寄出重設密碼連結'); }
+        if (btn) { btn.disabled = false; btn.innerText = window.t('auth.forgotSubmitBtn', '寄出驗證碼'); }
       }
     };
 
-    // 撳完重設密碼連結、開返網站之後嘅處理——特登唔理會使用者而家有冇
-    // 登入（都好可能未登入，佢就係唔記得密碼先入嚟呢度），直接彈個
-    // 「設定新密碼」嘅視窗畀佢輸入
+    let resetResendTimer = null;
+    function startResetResendCooldown() {
+      const b = document.getElementById('reset-resend-btn');
+      if (!b) return;
+      let left = 60;
+      b.disabled = true;
+      b.textContent = window.t('verify.resendIn', '{s} 秒後可重寄').replace('{s}', left);
+      clearInterval(resetResendTimer);
+      resetResendTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(resetResendTimer);
+          b.disabled = false;
+          b.textContent = window.t('auth.resetResend', '重新寄出驗證碼');
+          return;
+        }
+        b.textContent = window.t('verify.resendIn', '{s} 秒後可重寄').replace('{s}', left);
+      }, 1000);
+    }
+    window.resendPasswordResetCode = async function() {
+      const loginId = window.pendingPasswordResetLoginId;
+      if (!loginId) { window.closeModal('modal-reset-password'); window.openModal('modal-forgot-password'); return; }
+      try {
+        await window.callCloudFunction('requestPasswordReset', { loginId });
+        window.showToast(window.t('verify.codeSentShort', '驗證碼已重新寄出'), '');
+        startResetResendCooldown();
+      } catch (error) {
+        window.showToast(window.friendlyErrorText(error), '');
+      }
+    };
+
+    // 舊版電郵入面嘅「#reset-password=…」連結已經停用：提示用戶改用驗證碼
     window.checkPasswordResetHashRoute = function() {
       const match = (window.location.hash || '').match(/^#reset-password=([0-9a-f]+)$/);
       if (!match) return;
-      window.pendingPasswordResetToken = match[1];
       window.location.hash = '';
-      window.openModal('modal-reset-password');
+      window.showToast(window.t('core.resetLinkNowCode', '重設密碼已改用電郵驗證碼，請重新申請'), '');
+      window.openModal('modal-forgot-password');
     };
     window.addEventListener('hashchange', () => { window.checkPasswordResetHashRoute(); });
 
     window.handleResetPasswordSubmit = async function(e) {
       e.preventDefault();
-      const token = window.pendingPasswordResetToken;
-      if (!token) {
-        window.showToast(window.t('core.resetLinkExpiredReapply', '重設密碼連結已經失效，請重新申請'), '⚠️');
+      const loginId = window.pendingPasswordResetLoginId;
+      if (!loginId) {
+        window.closeModal('modal-reset-password');
+        window.openModal('modal-forgot-password');
+        return;
+      }
+      const code = (document.getElementById('reset-code').value || '').trim();
+      if (!/^[0-9]{6}$/.test(code)) {
+        window.showToast(window.t('verify.badCode', '請輸入 6 位數字驗證碼'), '');
         return;
       }
       const newPwd = document.getElementById('reset-new-password').value;
       const confirmPwd = document.getElementById('reset-confirm-password').value;
       if (!newPwd || newPwd.length < 6) {
-        window.showToast(window.t('core.resetNewPasswordMin6', '新密碼最少需要 6 位'), '⚠️');
+        window.showToast(window.t('core.resetNewPasswordMin6', '新密碼最少需要 6 位'), '');
         return;
       }
       if (newPwd !== confirmPwd) {
-        window.showToast(window.t('core.resetPasswordMismatch', '兩次輸入的新密碼不一致'), '⚠️');
+        window.showToast(window.t('core.resetPasswordMismatch', '兩次輸入的新密碼不一致'), '');
         return;
       }
-
       const btn = document.getElementById('reset-password-submit-btn');
       if (btn) { btn.disabled = true; btn.innerText = window.t('common.changing', '更改中...'); }
-
       try {
-        await window.callCloudFunction('confirmPasswordReset', { token, newPassword: newPwd });
-        window.pendingPasswordResetToken = null;
+        await window.callCloudFunction('confirmPasswordReset', { loginId, code, newPassword: newPwd });
+        window.pendingPasswordResetLoginId = null;
         const form = document.getElementById('reset-password-form');
         if (form) form.reset();
         window.closeModal('modal-reset-password');
-        window.showToast(window.t('core.resetPasswordSuccess', '密碼已成功重設！現在可以使用新密碼登入'), '✅');
+        window.showToast(window.t('core.resetPasswordSuccess', '密碼已成功重設！現在可以使用新密碼登入'), '');
         window.openModal('modal-login');
+        const idEl = document.getElementById('login-account-id');
+        if (idEl && !idEl.value) idEl.value = loginId;
       } catch (error) {
-        if (error.code === 'functions/not-found' || error.code === 'not-found') {
-          window.showToast(window.t('core.resetLinkUsedOrExpired', '連結已經失效或者已經用過，請重新申請一次'), '⚠️');
-        } else if (error.code === 'functions/deadline-exceeded' || error.message === '連結已過期') {
-          window.showToast(window.t('core.resetLinkExpired30Min', '連結已經過期（30 分鐘內有效），請重新申請一次'), '⚠️');
-        } else {
-          window.showToast(window.t('core.resetPasswordFailedTemplate', '重設密碼失敗：{error}').replace('{error}', window.friendlyErrorText(error)), '❌');
-        }
+        window.showToast(window.t('core.resetPasswordFailedTemplate', '重設密碼失敗：{error}').replace('{error}', window.friendlyErrorText(error)), '');
+        const codeEl = document.getElementById('reset-code');
+        if (codeEl) { codeEl.value = ''; codeEl.focus(); }
       } finally {
         if (btn) { btn.disabled = false; btn.innerText = window.t('auth.resetSubmitBtn', '確認重設密碼'); }
       }

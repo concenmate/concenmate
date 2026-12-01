@@ -6809,23 +6809,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fillRegAccountTable); else fillRegAccountTable();
   window.fillRegAccountTable = fillRegAccountTable;
 
-  window.sendSchoolEmailLink = async function () {
-    const input = document.getElementById('verify-school-email');
-    const btn = document.getElementById('verify-school-send');
-    const email = (input && input.value || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.edu\.hk$/.test(email)) { window.showToast(t('verify.badEmail', '請輸入以 .edu.hk 結尾的學校電郵'), '⚠️'); return; }
-    if (btn) { btn.disabled = true; btn.innerText = t('verify.sending', '寄出中…'); }
-    try {
-      await window.callCloudFunction('requestSchoolEmailVerification', { email });
-      if (window.currentUser) window.currentUser.schoolEmailPending = email;
-      window.showToast(t('verify.sentToast', '已寄出驗證連結，請到學校電郵信箱查收'), '✅');
-      window.renderVerificationTab();
-    } catch (e) {
-      window.showToast(window.friendlyErrorText ? window.friendlyErrorText(e) : (e.message || e), '❌');
-      if (btn) { btn.disabled = false; btn.innerText = t('verify.sendBtn', '寄出驗證連結'); }
-    }
-  };
-
+  // v1.260.0：學校電郵只用 6 位數字驗證碼（sendSchoolEmailCode），已移除寄出驗證連結的舊功能。
+  // 下面保留處理舊連結（24 小時內寄出的舊電郵仍可完成驗證）。
   // 撳學校電郵內的連結：#verify-school=<token>
   window.checkSchoolEmailHashRoute = async function () {
     const m = (window.location.hash || '').match(/^#verify-school=([0-9a-f]{48})$/);

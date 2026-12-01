@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.259.1"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.260.0"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -3552,7 +3552,7 @@
   <div class="modal-backdrop" id="modal-forgot-password" style="display:none;">
     <div class="modal-box">
       <h3 style="font-size:18px; font-weight:bold; color:var(--brand-800); text-align:center;" data-i18n="auth.forgotTitle">忘記密碼</h3>
-      <p style="font-size:13px; color:#777; text-align:center; margin-top:6px;" data-i18n="auth.forgotDesc">輸入你的帳號 ID，如果此帳戶已經登記電郵，我們將寄出一個重設密碼的連結至該電郵信箱</p>
+      <p style="font-size:13px; color:#777; text-align:center; margin-top:6px;" data-i18n="auth.forgotDesc">輸入你的帳號 ID，如果此帳戶已經登記電郵，我們會寄出 6 位數字驗證碼至該電郵信箱。電郵不會包含任何連結。</p>
       <form onsubmit="handleForgotPasswordSubmit(event)" style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
         <div>
           <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.accountIdLabel">帳號 ID</label>
@@ -3560,7 +3560,7 @@
         </div>
         <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:10px;">
           <button class="btn btn-outline" type="button" data-i18n="common.cancel" onclick="closeModal('modal-forgot-password')">取消</button>
-          <button class="btn btn-primary" type="submit" id="forgot-password-submit-btn" data-i18n="auth.forgotSubmitBtn">寄出重設密碼連結</button>
+          <button class="btn btn-primary" type="submit" id="forgot-password-submit-btn" data-i18n="auth.forgotSubmitBtn">寄出驗證碼</button>
         </div>
       </form>
     </div>
@@ -3569,7 +3569,14 @@
   <div class="modal-backdrop" id="modal-reset-password" style="display:none;">
     <div class="modal-box">
       <h3 style="font-size:18px; font-weight:bold; color:var(--brand-800); text-align:center;" data-i18n="auth.resetTitle">設定新密碼</h3>
+      <!-- v1.260.0：重設密碼改用電郵驗證碼（不再用連結） -->
+      <p id="reset-code-sent-to" style="font-size:13px; color:#6B7894; text-align:center; margin-top:6px; line-height:1.6;" data-i18n="auth.resetCodeHint">如果帳號 ID 存在並已登記電郵，我們已寄出 6 位數字驗證碼（15 分鐘內有效），請查看收件匣及垃圾郵件夾。</p>
       <form id="reset-password-form" onsubmit="handleResetPasswordSubmit(event)" style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
+        <div>
+          <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="verify.codeLabel">輸入 6 位數字驗證碼</label>
+          <input type="text" id="reset-code" class="input-field" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,6)">
+          <button type="button" id="reset-resend-btn" class="btn btn-outline" style="margin-top:6px; font-size:12px; padding:4px 10px;" onclick="window.resendPasswordResetCode()" data-i18n="auth.resetResend">重新寄出驗證碼</button>
+        </div>
         <div>
           <label style="font-size:13px; font-weight:bold; color:#555;" data-i18n="auth.newPasswordSimpleLabel">新密碼</label>
           <input type="password" id="reset-new-password" class="input-field" required minlength="6" placeholder="請輸入 6 位或以上的新密碼" data-i18n-placeholder="auth.newPasswordSimplePlaceholder">
@@ -5024,14 +5031,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.259.1"></script>
+  <script src="js/i18n.js?v=1.260.0"></script>
 
-  <script src="js/app-features.js?v=1.259.1"></script>
+  <script src="js/app-features.js?v=1.260.0"></script>
 
-  <script type="module" src="js/app-core.js?v=1.259.1"></script>
+  <script type="module" src="js/app-core.js?v=1.260.0"></script>
 
-  <script src="js/room-video.js?v=1.259.1"></script>
-  <script src="js/stream.js?v=1.259.1"></script>
+  <script src="js/room-video.js?v=1.260.0"></script>
+  <script src="js/stream.js?v=1.260.0"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5310,7 +5317,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.259.1"></script>
+  <script src="js/site-config.js?v=1.260.0"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5337,7 +5344,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.259.1"></script>
+  <script src="js/tutor-panel.js?v=1.260.0"></script>
 
 </body>
 </html>

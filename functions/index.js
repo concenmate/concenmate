@@ -304,7 +304,7 @@ exports.verifyEmailToken = onCall(async (request) => {
 // ✅ 已加返速率限制（見上面 checkRateLimit）：同一個帳號 ID，1 小時內
 // 最多申請 5 次重設密碼，超咗就要等先可以再申請，防止俾人攞嚟濫發
 // token（或者間接濫用你哋 EmailJS 嘅免費寄信額度）。
-const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 分鐘
+const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000; // 15 分鐘（v1.260.0 改為驗證碼）
 
 // ⚠️ v1.198.0 安全修補：之前呢個 function 會將重設 token 同登記電郵
 // 直接回傳俾呼叫者（再由前端用 EmailJS 寄信）——即係任何人（唔使登入）
@@ -360,11 +360,6 @@ async function sendEmailJsServerSide(templateId, toEmail, username, link, extraP
   try {
     await db.doc(`adminCost/stats_${rtcMonthKey()}`).set({ emailsSent: admin.firestore.FieldValue.increment(1), updatedAt: Date.now() }, { merge: true });
   } catch (e) { /* 統計失敗不影響寄信 */ }
-}
-
-async function sendPasswordResetEmailServerSide(toEmail, username, token) {
-  const resetLink = `${getSiteBaseUrl()}#reset-password=${token}`;
-  await sendEmailJsServerSide(EMAILJS_PASSWORD_RESET_TEMPLATE_ID, toEmail, username, resetLink);
 }
 
 // sendVerificationEmail —— 註冊完成／「重新發送驗證電郵」時由前端呼叫。
@@ -478,20 +473,33 @@ exports.requestPasswordReset = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async 
     return { ok: true }; // 冇登記電郵，冇地方寄，都係一律話「ok」
   }
 
-  const token = crypto.randomBytes(24).toString("hex");
-  await db.doc(`passwordResets/${token}`).set({
+  // v1.260.0：改為寄 6 位數字驗證碼（不再寄連結，避免用戶誤以為是詐騙連結）
+  // passwordResets/{帳號 ID}：只存雜湊值，15 分鐘內有效，最多試 5 次
+  const resetRef = db.doc(`passwordResets/${idLower}`);
+  const prev = await resetRef.get();
+  if (prev.exists && Date.now() - (prev.data().sentAt || 0) < 60 * 1000) {
+    throw new HttpsError("resource-exhausted", "請稍等一分鐘再重新寄出驗證碼");
+  }
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  await resetRef.set({
     uid,
     loginId: idLower,
+    codeHash: schoolCodeHash(uid, code),
+    sentAt: Date.now(),
     createdAt: Date.now(),
     expiresAt: Date.now() + PASSWORD_RESET_TTL_MS,
-    used: false,
+    attempts: 0,
   });
 
   try {
-    await sendPasswordResetEmailServerSide(contactEmail, userSnap.data().username || loginId, token);
+    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, contactEmail, userSnap.data().username || loginId, "", {
+      verify_code: code,
+      email_subject: "ConcenMate 重設密碼驗證碼",
+      email_message: "你正在重設 ConcenMate 帳戶密碼。請在網站輸入以下驗證碼（15 分鐘內有效）。如果不是你本人操作，請忽略此電郵，你的密碼不會被更改：",
+    });
   } catch (e) {
     console.error("寄重設密碼電郵失敗:", e);
-    await db.doc(`passwordResets/${token}`).delete().catch(() => {});
+    await resetRef.delete().catch(() => {});
     throw new HttpsError("internal", "暫時未能寄出重設密碼電郵，請稍後再試");
   }
 
@@ -499,31 +507,38 @@ exports.requestPasswordReset = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async 
 });
 
 exports.confirmPasswordReset = onCall(async (request) => {
-  const token = request.data && request.data.token;
+  // v1.260.0：用「帳號 ID ＋ 6 位數字驗證碼」重設密碼（取代電郵連結）
+  const loginId = String((request.data && request.data.loginId) || "").trim().toLowerCase();
+  const code = String((request.data && request.data.code) || "").trim();
   const newPassword = request.data && request.data.newPassword;
-  if (!token || typeof token !== "string" || !/^[0-9a-f]{48}$/.test(token)) {
-    throw new HttpsError("invalid-argument", "缺少 token");
-  }
   await checkRateLimit(`confirmPasswordReset_${request.rawRequest && request.rawRequest.ip || "x"}`, 20, 60 * 60 * 1000);
+  if (!/^[a-z0-9_]{3,20}$/.test(loginId)) throw new HttpsError("invalid-argument", "請輸入帳號 ID");
+  if (!/^[0-9]{6}$/.test(code)) throw new HttpsError("invalid-argument", "請輸入 6 位數字驗證碼");
   if (!newPassword || typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 128) {
     throw new HttpsError("invalid-argument", "新密碼最少要 6 位");
   }
+  const resetRef = db.doc(`passwordResets/${loginId}`);
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(resetRef);
+    if (!snap.exists) return { status: "expired" };
+    const d = snap.data();
+    if (!d.codeHash || Date.now() > d.expiresAt || (d.attempts || 0) >= 5) {
+      tx.delete(resetRef);
+      return { status: "expired" };
+    }
+    if (d.codeHash !== schoolCodeHash(d.uid, code)) {
+      tx.update(resetRef, { attempts: (d.attempts || 0) + 1 });
+      return { status: "wrong" };
+    }
+    tx.delete(resetRef); // 一次性，用完即棄
+    return { status: "ok", uid: d.uid };
+  });
+  if (result.status === "expired") throw new HttpsError("failed-precondition", "驗證碼已失效，請重新寄出");
+  if (result.status === "wrong") throw new HttpsError("invalid-argument", "驗證碼不正確，請再試一次");
 
-  const resetRef = db.doc(`passwordResets/${token}`);
-  const resetSnap = await resetRef.get();
-  if (!resetSnap.exists || resetSnap.data().used) {
-    throw new HttpsError("not-found", "連結已經失效或者已經用過，請重新申請一次");
-  }
-  const resetData = resetSnap.data();
-  if (Date.now() > resetData.expiresAt) {
-    await resetRef.delete();
-    throw new HttpsError("deadline-exceeded", "連結已過期");
-  }
-
-  await admin.auth().updateUser(resetData.uid, { password: newPassword });
-  await resetRef.delete(); // 一次性，用完即棄
+  await admin.auth().updateUser(result.uid, { password: newPassword });
   // v1.241.0：重設密碼後登出其他所有裝置（如果帳戶曾被盜用，對方會即時失去登入）
-  await admin.auth().revokeRefreshTokens(resetData.uid).catch(() => {});
+  await admin.auth().revokeRefreshTokens(result.uid).catch(() => {});
 
   return { ok: true };
 });
@@ -1926,9 +1941,10 @@ async function notifyTutorApplicationResult(targetUid, approved, reason) {
     const toEmail = typeof u.contactEmail === "string" ? u.contactEmail.trim() : "";
     if (!toEmail || u.emailVerified !== true) return;
     const message = approved
-      ? "恭喜！你的導師申請已獲批准。你現在可以登入 ConcenMate，上載教材及完善導師檔案："
-      : `很抱歉，你的導師申請未獲批准。${reason ? `原因：${reason}。` : ""}你可以登入 ConcenMate 修改資料後重新申請：`;
-    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, toEmail, u.username, getSiteBaseUrl(), {
+      ? "恭喜！你的導師申請已獲批准。你現在可以自行開啟 ConcenMate 網站或 App 登入，上載教材及完善導師檔案。（本電郵不含任何連結，ConcenMate 不會要求你經電郵連結登入。）"
+      : `很抱歉，你的導師申請未獲批准。${reason ? `原因：${reason}。` : ""}你可以自行開啟 ConcenMate 網站或 App 登入，修改資料後重新申請。（本電郵不含任何連結。）`;
+    // v1.260.0：通知電郵不再附連結（避免用戶誤以為是詐騙連結）
+    await sendEmailJsServerSide(EMAILJS_VERIFY_TEMPLATE_ID, toEmail, u.username, "", {
       email_subject: approved ? "ConcenMate 導師申請已獲批准" : "ConcenMate 導師申請結果",
       email_message: message,
     });
@@ -3830,6 +3846,9 @@ exports.completeProfile = onCall(async (request) => {
 exports.requestSchoolEmailVerification = onCall({ secrets: [EMAILJS_PRIVATE_KEY] }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
+  // v1.260.0：學校電郵一律改用 6 位數字驗證碼（requestSchoolEmailCode），不再寄出驗證連結
+  throw new HttpsError("failed-precondition", "學校電郵驗證已改用驗證碼，請重新整理頁面後再試");
+  // eslint-disable-next-line no-unreachable
   const email = String((request.data && request.data.email) || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) throw new HttpsError("invalid-argument", "請輸入有效的電郵地址");
   const domain = email.split("@")[1];
