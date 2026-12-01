@@ -312,7 +312,6 @@ const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000; // 15 分鐘（v1.260.0 改為驗�
 // 包括管理員。而家改為由伺服器直接寄信，token 永遠唔會離開伺服器，
 // 回傳一律只係 { ok: true }（亦唔再透露對方嘅電郵地址）。
 const EMAILJS_SERVICE_ID = "service_armrtdv";
-const EMAILJS_PASSWORD_RESET_TEMPLATE_ID = "template_m2u8ioh";
 const EMAILJS_PUBLIC_KEY = "1J-O_m3KYXCpUQEY7";
 
 // 重設連結嘅網址由伺服器按 Firebase 專案決定，唔接受前端傳入，
