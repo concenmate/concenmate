@@ -361,6 +361,13 @@
             window.navHiddenFeatures = (data && data.hidden && typeof data.hidden === 'object') ? data.hidden : {};
             // v1.250.0：地區補習廣告總開關（預設關閉；關閉時只有管理員見到預覽）
             window.tutorAdsEnabled = !!(data && data.adsEnabled === true);
+            // v1.261.1：溫習室內橫額時間設定（後台可調；超出範圍就用預設值）
+            const num = (v, lo, hi, def) => (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi) ? Math.round(Number(v)) : def;
+            window.roomAdSettings = {
+              firstMin: num(data && data.roomAdFirstMin, 1, 120, 5),
+              everyMin: num(data && data.roomAdEveryMin, 5, 240, 30),
+              seconds: num(data && data.roomAdSeconds, 5, 60, 20),
+            };
             try { localStorage.setItem(NAV_CACHE_KEY, JSON.stringify(window.navHiddenFeatures)); } catch (e) {}
             document.documentElement.classList.remove('nav-config-pending');
             window.applyNavVisibility();
@@ -3518,6 +3525,108 @@
       while (pos <= listLength && out.length < 3) { out.push(pos); pos += every; }
       return out;
     };
+    // ===================== v1.261.0：溫習室內橫額廣告（roomBanner） =====================
+    // 喺視訊溫習室入面溫習時，由畫面底部慢慢升起一個廣告橫額，顯示倒數，20 秒後自動收起。
+    // 次數由後台設定（預設入房 5 分鐘後第一次，之後每 30 分鐘一次）；全螢幕時都會顯示；學生可以隨時撳「×」收起。
+    // v1.261.1：時間改由後台設定（admin_config/navVisibility 嘅 roomAdFirstMin／roomAdEveryMin／roomAdSeconds）
+    const roomAdCfg = () => window.roomAdSettings || { firstMin: 5, everyMin: 30, seconds: 20 };
+    const roomAd = { since: 0, nextAt: 0, idx: 0, showing: false, tick: null };
+    function roomIsActive() {
+      const el = document.getElementById('room-active');
+      return !!(el && el.style.display !== 'none');
+    }
+    function roomIsOnScreen() {
+      // v1.261.2：全螢幕時 #room-active 係 position:fixed，offsetParent 會變 null，
+      // 所以改用 getClientRects 判斷係咪真係顯示緊
+      const el = document.getElementById('room-active');
+      return !!(el && el.getClientRects().length > 0);
+    }
+    function hideRoomAdBanner() {
+      const el = document.getElementById('room-ad-banner');
+      if (roomAd.tick) { clearInterval(roomAd.tick); roomAd.tick = null; }
+      roomAd.showing = false;
+      if (!el) return;
+      el.style.transform = 'translate(-50%, 140%)';
+      setTimeout(() => { if (el.parentNode && !roomAd.showing) el.parentNode.removeChild(el); }, 600);
+    }
+    window.hideRoomAdBanner = hideRoomAdBanner;
+    window.showRoomAdBanner = async function(opts) {
+      const preview = !!(opts && opts.preview);
+      const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
+      if (!window.tutorAdsEnabled && !isAdmin) return false;
+      if (roomAd.showing) return false;
+      let ads = [];
+      try { ads = await loadActiveTutorAds(); } catch (e) { return false; }
+      const u = window.currentUser || {};
+      const district = (u.tutorInfoOptIn === true && u.district) ? u.district : '';
+      const today = todayStr();
+      const matched = ads.filter(a => adMatches(a, 'roomBanner', district, today))
+        .sort((x, y) => ((x.districts || []).length ? 0 : 1) - ((y.districts || []).length ? 0 : 1));
+      if (!matched.length) return false;
+      const a = matched[roomAd.idx % matched.length];
+      roomAd.idx++;
+      const img = safeImgSrc(a.imageUrl);
+      const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
+      const hasTutor = /^[A-Za-z0-9]{10,128}$/.test(a.tutorUid || '');
+      const showPreviewTag = !window.tutorAdsEnabled && isAdmin;
+      const old = document.getElementById('room-ad-banner');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      const el = document.createElement('div');
+      el.id = 'room-ad-banner';
+      el.setAttribute('role', 'complementary');
+      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:10005; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
+      el.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span style="font-size:11px; color:#888; border:1px solid #ccc; border-radius:4px; padding:0 5px;">${escapeHtml(window.t('ads.label', '廣告'))}</span>
+            ${showPreviewTag ? `<span style="font-size:11px; color:#8a6d1f; background:#FFF7E6; border-radius:4px; padding:0 5px;">${escapeHtml(window.t('ads.previewTag', '管理員預覽（未開放）'))}</span>` : ''}
+            <span id="room-ad-countdown" style="font-size:12px; color:#6B7894;"></span>
+          </div>
+          <button type="button" aria-label="${escapeHtml(window.t('ads.close', '關閉'))}" onclick="window.hideRoomAdBanner()" style="border:none; background:#F2F4F8; color:#4A5670; width:26px; height:26px; border-radius:50%; cursor:pointer; font-size:15px; line-height:1;">×</button>
+        </div>
+        <div style="display:flex; gap:12px; align-items:center;">
+          ${img ? `<img src="${img}" alt="" style="flex:0 0 auto; width:clamp(120px, 34vw, 220px); aspect-ratio:2 / 1; height:auto; object-fit:cover; border-radius:10px; background:#EEF1F6;">` : ''}
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:bold; font-size:14px; color:var(--brand-800); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(a.title || '')}</div>
+            ${a.body ? `<div style="font-size:12px; color:#555; line-height:1.5; margin-top:2px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(a.body)}</div>` : ''}
+            ${a.contact ? `<div style="font-size:12px; color:#777; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(a.contact)}</div>` : ''}
+            ${(hasLink || hasTutor) ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+              ${hasTutor ? `<button type="button" class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.hideRoomAdBanner(); window.openTutorAd(${jsArg(a.id)}, 'tutor')">${escapeHtml(window.t('ads.viewTutor', '查看導師'))}</button>` : ''}
+              ${hasLink ? `<button type="button" class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.openTutorAd(${jsArg(a.id)})">${escapeHtml(window.t('ads.learnMore', '了解更多'))}</button>` : ''}
+            </div>` : ''}
+          </div>
+        </div>`;
+      // 瀏覽器真全螢幕（Fullscreen API）時要放入全螢幕元素入面先睇得到
+      (document.fullscreenElement || document.webkitFullscreenElement || document.body).appendChild(el);
+      roomAd.showing = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = 'translate(-50%, 0)'; }));
+      let left = roomAdCfg().seconds;
+      const cd = () => {
+        const c = document.getElementById('room-ad-countdown');
+        if (c) c.textContent = window.t('ads.roomCountdown', '{s} 秒後自動收起').replace('{s}', left);
+      };
+      cd();
+      roomAd.tick = setInterval(() => {
+        left--;
+        if (left <= 0) { hideRoomAdBanner(); return; }
+        // 預覽以外：學生離開溫習室就即刻收起
+        if (!preview && !roomIsActive()) { hideRoomAdBanner(); return; }
+        cd();
+      }, 1000);
+      // 樣辦查看唔計曝光；正式開放後每個分頁每個廣告計一次
+      if (!preview) countAdViews([a]);
+      return true;
+    };
+    setInterval(() => {
+      if (!roomIsActive()) { roomAd.since = 0; if (roomAd.showing) hideRoomAdBanner(); return; }
+      const now = Date.now();
+      if (!roomAd.since) { roomAd.since = now; roomAd.nextAt = now + roomAdCfg().firstMin * 60 * 1000; return; }
+      if (roomAd.showing || now < roomAd.nextAt) return;
+      if (!roomIsOnScreen()) return;
+      roomAd.nextAt = now + roomAdCfg().everyMin * 60 * 1000;
+      window.showRoomAdBanner();
+    }, 5000); // v1.261.3：每 5 秒檢查一次（之前 15 秒，彈出時間最多遲 30 秒）
+
     window.openTutorAd = function(adId, target) {
       const ad = (tutorAdsCache || []).find(a => a.id === adId);
       if (!ad) return;

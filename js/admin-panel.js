@@ -3703,16 +3703,31 @@
       panel.innerHTML = `
         <div class="card" style="padding:16px;">
           <h3 style="margin:0 0 6px;">${tA('title', '地區補習廣告')}</h3>
-          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜上方（每頁最多 2 個）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格，每頁最多 3 格），並標明「廣告」。排行榜按頁面正在顯示的地區選取；教材中心及溫習室大廳只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘隨機輪流顯示；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
+          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜上方（每頁最多 2 個）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格，每頁最多 3 格），以及溫習室內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘隨機輪流顯示；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
           <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #E9EDF5; border-radius:10px; background:#F7FAFD; max-width:560px; cursor:pointer;">
             <input type="checkbox" ${enabled ? 'checked' : ''} style="width:18px; height:18px;" onchange="window.adminSetTutorAdsEnabled(this.checked, this)">
             <span style="flex:1;"><strong style="color:#29395C;">${tA('enableLabel', '對所有用戶開放地區廣告')}</strong><br><span style="font-size:12px; color:#888;">${tA('enableHint', '未開放時，只有管理員會在排行榜見到廣告預覽（標示「管理員預覽」）。')}</span></span>
           </label>
+          ${(() => {
+            const rc = window.roomAdSettings || { firstMin: 5, everyMin: 30, seconds: 20 };
+            const fld = (id, label, val, min, max) => `<label style="font-size:13px; flex:1; min-width:150px;">${label}<input id="${id}" type="number" min="${min}" max="${max}" step="1" class="input-field" value="${val}"></label>`;
+            return `<div style="margin-top:12px; padding:12px 14px; border:1px solid #E9EDF5; border-radius:10px; background:#fff; max-width:720px;">
+              <strong style="color:#29395C; font-size:14px;">${tA('roomCfgTitle', '溫習室內橫額設定')}</strong>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; align-items:flex-end;">
+                ${fld('ad-room-first', tA('roomCfgFirst', '入房後第一次出現（分鐘，1–120）'), rc.firstMin, 1, 120)}
+                ${fld('ad-room-every', tA('roomCfgEvery', '之後每隔（分鐘，5–240）'), rc.everyMin, 5, 240)}
+                ${fld('ad-room-seconds', tA('roomCfgSeconds', '每次顯示（秒，5–60）'), rc.seconds, 5, 60)}
+                <button type="button" class="btn btn-primary" style="font-size:13px; padding:8px 14px;" onclick="window.adminSaveRoomAdSettings(this)">${tA('roomCfgSave', '儲存設定')}</button>
+              </div>
+              <p style="font-size:12px; color:#888; margin:6px 0 0;">${tA('roomCfgHint', '修改後，學生下次入房開始生效。')}</p>
+            </div>`;
+          })()}
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; max-width:720px;">
             ${[[liveCount, tA('sumLive', '刊登中')], [soonCount, tA('sumSoon', '7 日內到期')], ['HK$' + paidThisMonth, tA('sumPaidMonth', '本月已收款')], ['HK$' + unpaidTotal, tA('sumUnpaid', '未收款')]].map(([n, l]) => `<div style="flex:1; min-width:120px; background:#F7FAFD; border:1px solid #E9EDF5; border-radius:10px; padding:8px 12px;"><div style="font-size:18px; font-weight:800; color:#29395C;">${n}</div><div style="font-size:12px; color:#6B7894;">${l}</div></div>`).join('')}
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin:16px 0 8px; max-width:720px;">
             <strong style="color:#29395C;">${tA('listTitle', '廣告列表')}</strong>
+            <button type="button" class="btn btn-outline" style="font-size:12px; padding:4px 10px; margin-left:auto; margin-right:8px;" onclick="window.adminPreviewRoomBanner()">${tA('previewRoomBanner', '預覽溫習室橫額')}</button>
             <button class="btn btn-primary" style="padding:5px 14px; font-size:13px;" onclick="window.adminEditTutorAd(null)">${tA('add', '新增廣告')}</button>
           </div>
           ${adReqs.length ? `<div style="margin:16px 0 8px; max-width:720px;"><strong style="color:#29395C;">${tA('reqTitle', '導師廣告申請')}（${adReqs.length}）</strong>
@@ -3743,7 +3758,14 @@
       ['leaderboard', 'plLeaderboard', '溫習排行榜'],
       ['tutorDirectory', 'plTutorDirectory', '教材中心'],
       ['roomLobby', 'plRoomLobby', '溫習室大廳'],
+      ['roomBanner', 'plRoomBanner', '溫習室內橫額'],
     ];
+    // v1.261.0：即場預覽溫習室內橫額（唔使入房等 5 分鐘）
+    window.adminPreviewRoomBanner = async function() {
+      if (typeof window.clearTutorAdsCache === 'function') window.clearTutorAdsCache();
+      const ok = typeof window.showRoomAdBanner === 'function' ? await window.showRoomAdBanner({ preview: true }) : false;
+      if (!ok) window.showToast(tA('noRoomBannerAd', '未有刊登中、並選擇「溫習室內橫額」位置的廣告'), '');
+    };
     // v1.257.0：批准導師廣告申請——預先填好廣告表格，儲存廣告時一併標記申請已批准
     window.adminApproveTutorAdRequest = function(reqId) {
       const r = adminTutorAdRequests.find(x => x.id === reqId);
@@ -3977,6 +3999,31 @@
         window.showToast(window.t('admin.s138', '儲存失敗：') + (e.message || e), '');
       } finally {
         if (input) input.disabled = false;
+      }
+    };
+
+    // v1.261.1：溫習室內橫額時間設定（存喺 admin_config/navVisibility，同廣告總開關一齊）
+    window.adminSaveRoomAdSettings = async function(btn) {
+      if (!(window.isCurrentUserSuperAdmin && window.isCurrentUserSuperAdmin())) { window.showToast(window.t('admin.s608', '只有超級管理員可以修改此設定'), ''); return; }
+      const val = (id) => Math.round(Number((document.getElementById(id) || {}).value));
+      const firstMin = val('ad-room-first'), everyMin = val('ad-room-every'), seconds = val('ad-room-seconds');
+      if (!(firstMin >= 1 && firstMin <= 120) || !(everyMin >= 5 && everyMin <= 240) || !(seconds >= 5 && seconds <= 60)) {
+        window.showToast(tA('roomCfgBad', '請輸入範圍內的數字'), '');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        await window.fs.setDoc(window.fs.doc(window.db, 'admin_config', 'navVisibility'), {
+          roomAdFirstMin: firstMin, roomAdEveryMin: everyMin, roomAdSeconds: seconds,
+          updatedAt: Date.now(), updatedBy: window.currentUser ? window.currentUser.email : null
+        }, { merge: true });
+        window.roomAdSettings = { firstMin, everyMin, seconds };
+        window.showToast(tA('roomCfgSaved', '已儲存溫習室橫額設定'), '');
+        if (typeof window.logAdminAction === 'function') window.logAdminAction('修改溫習室橫額設定', null);
+      } catch (e) {
+        window.showToast(window.t('admin.s138', '儲存失敗：') + (e.message || e), '');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     };
 

@@ -628,7 +628,7 @@ window.applyRoleBasedSidebar = function() {
     const hasPending = reqs.some((r) => r.status === 'pending');
     box.innerHTML = `
       <h3 style="font-size:16px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">${window.t('tutorAd.title', '申請地區補習廣告')}${window.tutorAdsEnabled !== true ? ` <span style="font-size:12px; font-weight:normal; color:#8A90A0;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</span>` : ''}</h3>
-      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜、教材中心及溫習室大廳，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
+      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜、教材中心、溫習室大廳及溫習室內橫額，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
       ${myAdsHtml}
       ${reqs.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">${reqs.map((r) => `
         <div style="border:1px solid #E3E7EF; border-radius:10px; padding:8px 12px; font-size:13px;">
