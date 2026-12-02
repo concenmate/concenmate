@@ -3122,7 +3122,11 @@
         // qaPostsCache 最前面，令畫面即刻見到；之後 onSnapshot 嘅正式
         // 回應一到，會用返伺服器嘅完整資料整個 cache 重新覆蓋一次
         // （唔會因為呢度提早塞咗一份而出現重複）。
-        qaPostsCache = [{ id: newPostRef.id, ...newPostData }, ...qaPostsCache];
+        // v1.265.1：onSnapshot 的本機回聲有時會早過 addDoc 完成先到，
+        // 已經喺 cache 入面就唔好再塞多一次（否則會出現兩條一樣的提問，要重新整理先消失）
+        if (!qaPostsCache.some(p => p.id === newPostRef.id)) {
+          qaPostsCache = [{ id: newPostRef.id, ...newPostData }, ...qaPostsCache];
+        }
 
         closeModal('modal-qa-post');
         window.showToast(window.t('qa.postPublished', '提問已發布！'), '✅');

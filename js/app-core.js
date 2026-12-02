@@ -1251,6 +1251,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       }
     };
     // 顯示註冊表格的「Google 模式」：隱藏密碼及電郵欄（電郵用 Google 帳戶的）
+    // v1.265.0：暱稱保留字（同 firestore.rules 的 usernameReserved() 一致）
+    window.isReservedUsername = function(name) {
+      return /(admin|concenmate|管理員|管理员|官方|客服|系統|系统)/i.test(String(name || '').replace(/\s/g, ''));
+    };
     window.openGoogleCompleteRegistration = function(user) {
       const modal = document.getElementById('modal-register');
       if (!modal) return;
@@ -2439,6 +2443,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
           if (!/^[A-Za-z0-9_]{3,20}$/.test(gid)) { window.showToast(window.t('core.accountIdFormatInvalid', '帳號 ID 格式要是 3-20 個英文字母／數字／底線'), '⚠️'); return; }
         }
         if (!(document.getElementById('reg-username').value || '').trim()) { window.showToast(window.t('reg.needNickname', '請填寫暱稱'), '⚠️'); return; }
+        if (window.isReservedUsername(document.getElementById('reg-username').value)) { window.showToast(window.t('reg.nicknameReserved', '暱稱不可以包含「管理員」、「官方」、「客服」、「系統」、「admin」或「ConcenMate」等字眼'), '⚠️'); return; }
         if (!document.getElementById('reg-birth-year').value || !document.getElementById('reg-birth-month').value) { window.showToast(window.t('core.selectBirthYearMonth', '請選擇出生年份及月份'), '⚠️'); return; }
         const em = (document.getElementById('reg-contact-email').value || '').trim();
         if (!google && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { window.showToast(window.t('core.invalidEmailForVerify', '請輸入一個有效的電郵地址，用來做電郵驗證'), '⚠️'); return; }
@@ -2507,6 +2512,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       const passwordConfirm = document.getElementById('reg-password-confirm').value;
       const username = document.getElementById('reg-username').value.trim();
       const contactEmail = document.getElementById('reg-contact-email').value.trim();
+      if (window.isReservedUsername(username)) { window.showToast(window.t('reg.nicknameReserved', '暱稱不可以包含「管理員」、「官方」、「客服」、「系統」、「admin」或「ConcenMate」等字眼'), '⚠️'); return; }
 
       // 兩次密碼輸入要完全一致先俾提交，避免同學打錯字自己都唔知，
       // 之後登入嗰陣先發現「個密碼點打都錯」（其實係註冊嗰陣打錯咗）。
@@ -2648,6 +2654,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       const favSubjects = document.getElementById('prof-fav').value.trim();
       const dislikeSubjects = document.getElementById('prof-dislike').value.trim();
       const username = document.getElementById('prof-username').value.trim();
+      // v1.265.0：暱稱不可以扮官方（管理員帳戶除外）
+      if (username !== (window.currentUser.username || '') && window.isReservedUsername(username) &&
+          !(typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin())) {
+        window.showToast(window.t('reg.nicknameReserved', '暱稱不可以包含「管理員」、「官方」、「客服」、「系統」、「admin」或「ConcenMate」等字眼'), '⚠️');
+        return;
+      }
       const secondaryHiddenEl = document.getElementById('prof-is-secondary-student');
       const secondaryYesBtnEl = document.getElementById('prof-is-secondary-student-yes-btn');
       // 「是」個掣 disabled（年齡已達 20 歲或以上）嗰陣一律當 false，

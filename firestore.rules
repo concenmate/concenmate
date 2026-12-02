@@ -184,6 +184,18 @@ function secondaryAgeOk(data, requireBirthYear) {
     (!requireBirthYear && (!('birthYear' in data) || data.birthYear == null));
 }
 
+// v1.265.0 保安修補：暱稱不可以包含官方／管理員字眼（防止扮管理員）；
+// 管理員帳戶經 isAdmin() 分支更新，唔受呢條限制。
+function usernameReserved(name) {
+  return name is string && name.lower().replace('\\s', '').matches('.*(admin|concenmate|管理員|管理员|官方|客服|系統|系统).*');
+}
+// v1.265.0：發帖／留言的作者名稱一定要等於自己帳戶的暱稱（防止假冒其他人）
+function myUsername(database) {
+  return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '');
+}
+function myPublicId(database) {
+  return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('publicId', '');
+}
 // ⚠️ 用戶自己更新自己個 users/{uid} 文件嗰陣（例如個人資料修改）嘅止血
 // 檢查。
 //
@@ -267,7 +279,8 @@ function selfUserUpdateOk() {
     // spendGachaPoints（伺服器扣分＋抽貼紙）先會增加。
     // 用戶名長度上限
     (!changed.hasAny(['username']) ||
-      (after.username is string && after.username.size() >= 1 && after.username.size() <= 30)) &&
+      (after.username is string && after.username.size() >= 1 && after.username.size() <= 30 &&
+       !usernameReserved(after.username))) &&
     // ⚠️ v1.201.0：emailVerified／emailVerifyToken 已經移出白名單——
     // token 改由 sendVerificationEmail Cloud Function 產生，驗證由
     // verifyEmailToken 完成，前端完全唔可以自己寫（之前用戶可以自己寫
@@ -315,6 +328,7 @@ function newUserProfileOk(database, uid) {
     (!exists(adminIdsPath) || !('ids' in get(adminIdsPath).data) ||
       !(d.loginId in get(adminIdsPath).data.ids)) &&
     d.username is string && d.username.size() >= 1 && d.username.size() <= 30 &&
+    !usernameReserved(d.username) &&
     d.points == 0 && d.exp == 0 && (d.hours == '0.0' || d.hours == 0) &&
     // v1.236.0：Google 帳戶的電郵已由 Google 驗證，可以直接寫 emailVerified: true（電郵必須與登入的 Google 電郵相同）
     (d.emailVerified == false ||
@@ -776,6 +790,8 @@ service cloud.firestore {
     match /qa_posts/{postId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['uid', 'authorName', 'subject', 'title', 'body', 'photos', 'commentCount', 'createdAt']) &&
+        request.resource.data.authorName == myUsername(database) &&
         request.resource.data.commentCount == 0 &&
         request.resource.data.title is string && request.resource.data.title.size() <= 100 &&
         request.resource.data.subject is string && request.resource.data.subject.size() <= 50 &&
@@ -789,7 +805,10 @@ service cloud.firestore {
       // 已登入用戶——淨係俾佢哋改 commentCount 呢個共用欄位（留言嗰陣
       // 要更新緊個計數器），改唔到內容本身。
       allow update: if request.auth != null && (
-        resource.data.uid == request.auth.uid || isAdmin(database) ||
+        // v1.265.0：作者本人不可以改作者名稱、作者 uid 及發佈時間
+        (resource.data.uid == request.auth.uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'authorName', 'createdAt'])) ||
+        isAdmin(database) ||
         // v1.199.0：其他人淨係可以將回答數 +1／-1，唔可以亂改做任何數字
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount']) &&
           (request.resource.data.commentCount == resource.data.commentCount + 1 ||
@@ -802,10 +821,11 @@ service cloud.firestore {
         allow create: if request.auth != null && request.resource.data.uid == request.auth.uid &&
           request.resource.data.keys().hasOnly(['uid', 'authorName', 'body', 'photos', 'createdAt']) &&
           request.resource.data.body is string && request.resource.data.body.size() <= 2000 &&
-          (!('authorName' in request.resource.data) || (request.resource.data.authorName is string && request.resource.data.authorName.size() <= 30)) &&
+          request.resource.data.authorName == myUsername(database) &&
           (!('photos' in request.resource.data) || (request.resource.data.photos is list && request.resource.data.photos.size() <= 6));
         allow update: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin(database)) &&
           request.resource.data.uid == resource.data.uid &&
+          (isAdmin(database) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['authorName', 'createdAt'])) &&
           (!('body' in request.resource.data) || (request.resource.data.body is string && request.resource.data.body.size() <= 2000)) &&
           (!('photos' in request.resource.data) || (request.resource.data.photos is list && request.resource.data.photos.size() <= 6));
         allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin(database));
@@ -1095,6 +1115,12 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null &&
         request.resource.data.authorUid == request.auth.uid &&
+        // v1.265.0：只可寫指定欄位；作者名稱及公開 ID 必須是自己的
+        request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'authorPublicId', 'role', 'subjects', 'content', 'commentCount', 'createdAt']) &&
+        request.resource.data.authorName == myUsername(database) &&
+        (!('authorPublicId' in request.resource.data) || request.resource.data.authorPublicId == '' ||
+          request.resource.data.authorPublicId == myPublicId(database)) &&
+        request.resource.data.get('commentCount', 0) == 0 &&
         request.resource.data.role in ['want_taught', 'can_teach', 'study_together'] &&
         request.resource.data.content is string &&
         request.resource.data.content.size() > 0 && request.resource.data.content.size() <= 150 &&
@@ -1113,6 +1139,8 @@ service cloud.firestore {
         allow read: if request.auth != null;
         allow create: if request.auth != null &&
           request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt']) &&
+          request.resource.data.authorName == myUsername(database) &&
           request.resource.data.text is string &&
           request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 150;
         allow update, delete: if false;
