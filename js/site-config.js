@@ -882,7 +882,7 @@ window.ensureAdminPanelLoaded = function () {
           }
           window.LANDING_IMAGE_OVERRIDES = data.images || {};
           const navLogoEl = document.getElementById('landing-nav-logo-img');
-          if (navLogoEl) navLogoEl.src = (data.images && data.images.navLogoUrl) ? data.images.navLogoUrl : 'assets/images/logo-hero.png';
+          if (navLogoEl) navLogoEl.src = (data.images && data.images.navLogoUrl) ? data.images.navLogoUrl : 'assets/images/logo-hero.png?v=2';
           const heroImgEl = document.getElementById('landing-hero-mascot-img');
           if (heroImgEl) heroImgEl.src = (data.images && data.images.heroImageUrl) ? data.images.heroImageUrl : 'assets/images/ottie-wave.png';
         }

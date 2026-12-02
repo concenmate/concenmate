@@ -1207,7 +1207,7 @@
       // 上傳過頭像就顯示返自己個頭像，冇上傳就維持顯示品牌 Logo。
       const homeHeroAvatar = document.getElementById('home-hero-avatar');
       if (homeHeroAvatar) {
-        homeHeroAvatar.src = avatarSrc || 'assets/images/logo.png?v=2';
+        homeHeroAvatar.src = avatarSrc || 'assets/images/logo.png?v=4';
         if (avatarSrc) {
           homeHeroAvatar.style.cursor = 'zoom-in';
           homeHeroAvatar.onclick = () => openLightbox(avatarSrc, true);

@@ -3708,7 +3708,7 @@
         ctx.fillStyle = '#5E6E73';
         ctx.font = `600 28px ${font}`;
         ctx.fillText(tt('snapshot.studiedLine', '今日溫習 {t}').replace('{t}', formatMinutes(todayMinutes())), MARGIN + 4, fy);
-        const logo = await loadImg('assets/images/logo-snapshot.png');
+        const logo = await loadImg('assets/images/logo-snapshot.png?v=2');
         ctx.textAlign = 'right';
         ctx.fillStyle = '#4A68A8';
         ctx.font = `700 24px ${font}`;
