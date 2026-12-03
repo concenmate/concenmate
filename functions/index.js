@@ -513,8 +513,8 @@ exports.confirmPasswordReset = onCall(async (request) => {
   await checkRateLimit(`confirmPasswordReset_${request.rawRequest && request.rawRequest.ip || "x"}`, 20, 60 * 60 * 1000);
   if (!/^[a-z0-9_]{3,20}$/.test(loginId)) throw new HttpsError("invalid-argument", "請輸入帳號 ID");
   if (!/^[0-9]{6}$/.test(code)) throw new HttpsError("invalid-argument", "請輸入 6 位數字驗證碼");
-  if (!newPassword || typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 128) {
-    throw new HttpsError("invalid-argument", "新密碼最少要 6 位");
+  if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
+    throw new HttpsError("invalid-argument", "新密碼最少要 8 位");
   }
   const resetRef = db.doc(`passwordResets/${loginId}`);
   const result = await db.runTransaction(async (tx) => {
@@ -1832,6 +1832,25 @@ async function assertIsAdmin(uid) {
   if (!ids.includes(loginId)) {
     throw new HttpsError("permission-denied", "只有管理員可以執行這個操作");
   }
+  await assertAdminMfa(uid);
+}
+
+// v1.266.0：管理員帳戶一定要已設定雙重驗證（驗證器 App）先可以用管理員功能。
+// 設定咗之後，冇驗證器 6 位碼根本登入唔到，所以只要確認已設定就夠。
+async function adminHasMfa(uid) {
+  if (!uid) return false;
+  try {
+    const u = await admin.auth().getUser(uid);
+    const f = (u.multiFactor && u.multiFactor.enrolledFactors) || [];
+    return f.some((x) => x.factorId === "totp");
+  } catch (e) {
+    return false;
+  }
+}
+async function assertAdminMfa(uid) {
+  if (!(await adminHasMfa(uid))) {
+    throw new HttpsError("permission-denied", "管理員帳戶必須先設定雙重驗證，請到管理後台完成設定");
+  }
 }
 
 // applyTutorRole —— 學生喺前台填好「顯示名稱／自我介紹／想教嘅科目／
@@ -2881,11 +2900,14 @@ async function livekitRoomService(method, body) {
   return res.json();
 }
 
-async function isAdminUserData(userData) {
+// mfaUid：有傳入就要求呢個管理員已設定雙重驗證（v1.266.0）；唔傳（例如刪除帳戶時判斷係咪管理員）就唔檢查
+async function isAdminUserData(userData, mfaUid) {
   if (!userData || !userData.loginId) return false;
   const snap = await db.doc("admin_config/adminIds").get();
   const ids = (snap.exists && Array.isArray(snap.data().ids)) ? snap.data().ids : [];
-  return ids.includes(userData.loginId);
+  if (!ids.includes(userData.loginId)) return false;
+  if (mfaUid && !(await adminHasMfa(mfaUid))) return false;
+  return true;
 }
 function isMinorUser(d) {
   if (!d) return false;
@@ -2966,7 +2988,7 @@ async function loadStreamActor(uid) {
   if (!snap.exists) throw new HttpsError("not-found", "找不到這個帳戶");
   const data = snap.data();
   if (isUserSuspendedNow(data)) throw new HttpsError("permission-denied", "你的帳戶正被暫停使用");
-  const admin_ = await isAdminUserData(data);
+  const admin_ = await isAdminUserData(data, uid);
   return { data, isAdmin: admin_ };
 }
 // 以香港時間計算足歲年齡；冇出生年份回傳 null
@@ -3198,7 +3220,7 @@ exports.endStream = onCall({ secrets: [LIVEKIT_API_KEY, LIVEKIT_API_SECRET] }, a
   let byAdmin = false;
   if (s.hostUid !== uid) {
     const meSnap = await db.doc(`users/${uid}`).get();
-    if (!(await isAdminUserData(meSnap.exists ? meSnap.data() : null))) throw new HttpsError("permission-denied", "只有主播或管理員可以結束直播");
+    if (!(await isAdminUserData(meSnap.exists ? meSnap.data() : null, uid))) throw new HttpsError("permission-denied", "只有主播或管理員可以結束直播");
     byAdmin = true;
   }
   await ref.update({ status: "ended", endedAt: Date.now(), endReason: byAdmin ? "admin" : "host" });
@@ -3254,7 +3276,7 @@ exports.moderateStream = onCall({ secrets: [LIVEKIT_API_KEY, LIVEKIT_API_SECRET]
   if (!snap.exists) throw new HttpsError("not-found", "這個直播已經結束");
   const s = snap.data();
   if (s.hostUid !== uid) {
-    if (!(await isAdminUserData(meSnap.exists ? meSnap.data() : null))) throw new HttpsError("permission-denied", "只有主播或管理員可以執行這個操作");
+    if (!(await isAdminUserData(meSnap.exists ? meSnap.data() : null, uid))) throw new HttpsError("permission-denied", "只有主播或管理員可以執行這個操作");
   }
   if (action === "deleteMessage") {
     if (!delId) throw new HttpsError("invalid-argument", "缺少留言資料");
@@ -3353,8 +3375,9 @@ async function applyBudgetGuard(cfg, totalUSD, monthKey) {
 const EMAILJS_PLAN_FEES = { 200: 0, 2000: 9, 5000: 15, 25000: 40 };
 const LIVE_GB_PER_VIEWER_MINUTE = 0.0045; // 480p 約 600 kbps：每位觀眾每分鐘約 4.5 MB
 
-async function isSuperAdminUserData(userData) {
+async function isSuperAdminUserData(userData, mfaUid) {
   if (!userData || !userData.loginId) return false;
+  if (!mfaUid || !(await adminHasMfa(mfaUid))) return false; // v1.266.0：超級管理員功能一律要求雙重驗證
   const snap = await db.doc("admin_config/adminIds").get();
   const d = snap.exists ? snap.data() : {};
   const ids = Array.isArray(d.ids) ? d.ids : [];
@@ -3422,7 +3445,7 @@ exports.getCostDashboard = onCall({ secrets: [VULTR_API_KEY], timeoutSeconds: 60
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
   const meSnap = await db.doc(`users/${uid}`).get();
-  if (!(await isSuperAdminUserData(meSnap.exists ? meSnap.data() : null))) throw new HttpsError("permission-denied", "只限超級管理員查看");
+  if (!(await isSuperAdminUserData(meSnap.exists ? meSnap.data() : null, uid))) throw new HttpsError("permission-denied", "只限超級管理員查看");
 
   const cacheRef = db.doc("adminCost/dashboardCache");
   const force = !!(request.data && request.data.refresh);
@@ -3638,7 +3661,7 @@ exports.compressGachaImages = onCall({ timeoutSeconds: 300, memory: "1GiB" }, as
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
   const meSnap = await db.doc(`users/${uid}`).get();
-  if (!(await isSuperAdminUserData(meSnap.exists ? meSnap.data() : null))) throw new HttpsError("permission-denied", "只限超級管理員執行");
+  if (!(await isSuperAdminUserData(meSnap.exists ? meSnap.data() : null, uid))) throw new HttpsError("permission-denied", "只限超級管理員執行");
   const sharp = require("sharp");
   const ref = db.doc("admin_config/gacha");
   const snap = await ref.get();
@@ -3693,7 +3716,7 @@ exports.saveCostSettings = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
   const meSnap = await db.doc(`users/${uid}`).get();
-  if (!(await isSuperAdminUserData(meSnap.exists ? meSnap.data() : null))) throw new HttpsError("permission-denied", "只限超級管理員修改");
+  if (!(await isSuperAdminUserData(meSnap.exists ? meSnap.data() : null, uid))) throw new HttpsError("permission-denied", "只限超級管理員修改");
   const d = request.data || {};
   const num = (v, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : undefined; };
   const out = {
@@ -4712,7 +4735,7 @@ exports.getAppStats = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
   const me = await db.doc(`users/${uid}`).get();
-  if (!(await isAdminUserData(me.exists ? me.data() : null))) throw new HttpsError("permission-denied", "只限管理員");
+  if (!(await isAdminUserData(me.exists ? me.data() : null, uid))) throw new HttpsError("permission-denied", "只限管理員");
   const since30 = Date.now() - 30 * 86400000;
   const since7 = Date.now() - 7 * 86400000;
   const devSnap = await db.collection("appDevices").where("lastSeen", ">=", since30).limit(5000).get();
@@ -4733,4 +4756,39 @@ exports.getAppStats = onCall(async (request) => {
     pushDevices: tokCount.data().count,
     pushEnabled: !(pushDoc.exists && pushDoc.data().enabled === false),
   };
+});
+
+// ---------- v1.266.0：管理員雙重驗證（驗證器 App）準備 ----------
+// 管理後台「設定雙重驗證」第一步會呼叫呢個 function：
+//   1. 開啟整個專案的驗證器 App（TOTP）雙重驗證，並設定密碼最少 8 個字元
+//      （舊用戶的 6–7 位密碼仍然可以登入，只係新設定的密碼要符合）
+//   2. 將呢位管理員的登入電郵標記為已驗證（帳號 ID 登入用的係 @concenmate.local
+//      合成電郵，Firebase 要求電郵已驗證先可以加第二重驗證）
+// 只限管理員；呢一步本身唔要求已設定雙重驗證（否則冇辦法第一次設定）。
+exports.prepareAdminMfa = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
+  const meSnap = await db.doc(`users/${uid}`).get();
+  if (!(await isAdminUserData(meSnap.exists ? meSnap.data() : null))) {
+    throw new HttpsError("permission-denied", "只有管理員可以執行這個操作");
+  }
+  await checkRateLimit(`prepareAdminMfa_${uid}`, 10, 60 * 60 * 1000);
+  try {
+    await admin.auth().projectConfigManager().updateProjectConfig({
+      multiFactorConfig: {
+        providerConfigs: [{ state: "ENABLED", totpProviderConfig: { adjacentIntervals: 5 } }],
+      },
+      passwordPolicyConfig: {
+        enforcementState: "ENFORCE",
+        forceUpgradeOnSignin: false,
+        constraints: { minLength: 8, maxLength: 128 },
+      },
+    });
+  } catch (e) {
+    console.error("prepareAdminMfa updateProjectConfig 失敗:", e);
+    throw new HttpsError("failed-precondition", "未能開啟雙重驗證，請確認 Firebase 專案已升級至 Identity Platform");
+  }
+  const u = await admin.auth().getUser(uid);
+  if (!u.emailVerified) await admin.auth().updateUser(uid, { emailVerified: true });
+  return { ok: true };
 });

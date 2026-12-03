@@ -30,11 +30,18 @@ rules_version = '2';
 // 存在就當「唔係管理員」處理（保守、安全嘅預設值），唔會再拖累
 // 成條 query。
 function isAdmin(database) {
+  // ⚠️ 同 viewerRoomPool() 果邊一樣嘅補鑊：淨係 exists() 唔夠，仲要
+  // 確認 loginId／ids 呢兩個具體欄位本身存在先可以讀（見 isAdminLoginId）。
+  // v1.266.0：管理員一定要用雙重驗證（驗證器 App）登入，登入憑證先會有 sign_in_second_factor
+  return request.auth != null &&
+    request.auth.token.firebase.get('sign_in_second_factor', null) != null &&
+    isAdminLoginId(database);
+}
+// v1.266.1：唔理有冇雙重驗證，淨係睇帳號 ID 係咪喺管理員名單。
+// 只用於「讀管理員名單」：未設定雙重驗證的管理員都要讀到名單，先見到「管理後台」入口去設定。
+function isAdminLoginId(database) {
   let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
   let adminIdsPath = /databases/$(database)/documents/admin_config/adminIds;
-  // ⚠️ 同 viewerRoomPool() 果邊一樣嘅補鑊：淨係 exists() 唔夠，仲要
-  // 確認 loginId／ids 呢兩個具體欄位本身存在先可以讀，唔係遇到舊
-  // 帳戶或者未初始化好嘅 admin_config 文件就會評估拋錯。
   return request.auth != null &&
     exists(userPath) && ('loginId' in get(userPath).data) &&
     exists(adminIdsPath) && ('ids' in get(adminIdsPath).data) &&
@@ -842,7 +849,8 @@ service cloud.firestore {
     match /admin_config/{configId} {
       // v1.241.0 安全修補：管理員名單、中轉伺服器設定及用量統計只限管理員讀取
       allow read: if request.auth != null && (
-        !(configId in ['adminIds', 'turnSettings'] || configId.matches('^rtcStats_.*')) || isAdmin(database));
+        !(configId in ['adminIds', 'turnSettings'] || configId.matches('^rtcStats_.*')) || isAdmin(database)
+        || (configId == 'adminIds' && isAdminLoginId(database)));
       allow write: if isSuperAdmin(database);
     }
     // Landing page（未登入主頁）文案／圖片設定——同上面 admin_config

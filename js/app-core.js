@@ -19,7 +19,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
     import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
-    import { getAuth, initializeAuth, indexedDBLocalPersistence, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+    import { getAuth, initializeAuth, indexedDBLocalPersistence, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword, getMultiFactorResolver, multiFactor, TotpMultiFactorGenerator } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
     import { getFirestore, initializeFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, increment, query, where, orderBy, limit, arrayUnion, arrayRemove, documentId, startAfter, runTransaction, getCountFromServer, writeBatch } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
     import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, getBytes, deleteObject } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
@@ -107,6 +107,187 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
     // 呼叫 Cloud Functions 嘅共用 helper：window.callCloudFunction('functionName', {...data})
     // 回傳 Promise，resolve 做嗰個 function return 咗嘅 data；function 嗰邊用
     // HttpsError 拋出嘅錯誤，呢度會變成一個帶住 .code／.message 嘅 Error。
+    // ---------- v1.266.0：管理員雙重驗證（驗證器 App，TOTP） ----------
+    // 已設定雙重驗證的帳戶登入（或重新驗證）時，Firebase 會先拋出
+    // auth/multi-factor-auth-required，呢度彈出輸入框收 6 位碼完成登入。
+    const cmEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function cmPromptTotpCode(isRetry) {
+      return new Promise((resolve) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:fixed; inset:0; background:rgba(20,30,60,0.55); z-index:100000; display:flex; align-items:center; justify-content:center; padding:20px;';
+        wrap.innerHTML = `
+          <div role="dialog" aria-modal="true" style="background:#fff; border-radius:16px; max-width:380px; width:100%; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,0.25);">
+            <h3 style="font-size:18px; font-weight:bold; color:var(--brand-800); margin:0 0 8px;">${cmEsc(window.t('mfa.promptTitle', '雙重驗證'))}</h3>
+            <p style="font-size:14px; color:#555; line-height:1.6; margin:0 0 14px;">${cmEsc(window.t('mfa.promptDesc', '請打開手機的驗證器 App，輸入 ConcenMate 的 6 位數字驗證碼。'))}</p>
+            ${isRetry ? `<p style="font-size:13px; color:#C0524A; margin:0 0 10px;">${cmEsc(window.t('mfa.wrongCode', '驗證碼不正確或已過期，請再試一次'))}</p>` : ''}
+            <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="input-field" style="font-size:22px; letter-spacing:6px; text-align:center;" placeholder="000000">
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" class="btn btn-outline" style="flex:1;" data-act="cancel">${cmEsc(window.t('common.cancel', '取消'))}</button>
+              <button type="button" class="btn btn-primary" style="flex:1;" data-act="ok">${cmEsc(window.t('mfa.verify', '驗證'))}</button>
+            </div>
+          </div>`;
+        document.body.appendChild(wrap);
+        const input = wrap.querySelector('input');
+        const done = (v) => { wrap.remove(); resolve(v); };
+        const submit = () => {
+          const code = (input.value || '').replace(/\D/g, '');
+          if (code.length !== 6) { window.showToast(window.t('verify.badCode', '請輸入 6 位數字驗證碼'), ''); return; }
+          done(code);
+        };
+        wrap.querySelector('[data-act="ok"]').onclick = submit;
+        wrap.querySelector('[data-act="cancel"]').onclick = () => done(null);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+        setTimeout(() => input.focus(), 50);
+      });
+    }
+    // 包住任何登入／重新驗證動作：遇到要求雙重驗證就彈框收碼，最多試 5 次
+    async function cmWithMfa(fn) {
+      try {
+        return await fn();
+      } catch (err) {
+        if (!err || err.code !== 'auth/multi-factor-auth-required') throw err;
+        const resolver = getMultiFactorResolver(auth, err);
+        const hint = resolver.hints.find(h => h.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+        if (!hint) throw err;
+        let retry = false;
+        for (let i = 0; i < 5; i++) {
+          const code = await cmPromptTotpCode(retry);
+          if (code === null) { const e = new Error('cancelled'); e.code = 'auth/mfa-cancelled'; throw e; }
+          try {
+            return await resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code));
+          } catch (e2) {
+            if (e2 && e2.code === 'auth/invalid-verification-code') { retry = true; continue; }
+            throw e2;
+          }
+        }
+        const e3 = new Error('too many'); e3.code = 'auth/too-many-requests'; throw e3;
+      }
+    }
+    window.cmWithMfa = cmWithMfa;
+
+    // 管理後台入口檢查：管理員未用雙重驗證登入就顯示設定／重新登入畫面。
+    // 回傳 true＝已用雙重驗證登入，可以入後台。
+    window.cmAdminMfaGate = async function(force) {
+      const gate = document.getElementById('admin-mfa-gate');
+      const user = auth.currentUser;
+      if (!user || !gate) return false;
+      try {
+        const tok = await user.getIdTokenResult();
+        if (tok.claims && tok.claims.firebase && tok.claims.firebase.sign_in_second_factor) {
+          gate.style.display = 'none';
+          return true;
+        }
+      } catch (_) {}
+      // 畫面已經顯示緊（例如設定到一半），後台名單更新再觸發檢查時唔好重畫，以免設定步驟被清走
+      if (!force && gate.style.display === 'block' && gate.dataset.uid === user.uid && gate.innerHTML) return false;
+      gate.dataset.uid = user.uid;
+      const enrolled = multiFactor(user).enrolledFactors.some(f => f.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+      gate.style.display = 'block';
+      const box = (inner) => `<div style="max-width:480px; margin:0 auto; padding:60px 24px;"><div style="background:#fff; border-radius:16px; padding:28px; box-shadow:0 4px 20px rgba(30,50,100,0.08);">${inner}</div></div>`;
+      if (enrolled) {
+        gate.innerHTML = box(`
+          <h2 style="font-size:20px; font-weight:bold; color:var(--brand-800); margin:0 0 10px;">${cmEsc(window.t('mfa.reloginTitle', '請重新登入'))}</h2>
+          <p style="font-size:14px; color:#555; line-height:1.7; margin:0 0 18px;">${cmEsc(window.t('mfa.reloginDesc', '這個管理員帳戶已設定雙重驗證，但今次登入未經驗證。請登出，再登入一次，並輸入驗證器 App 的 6 位數字驗證碼。'))}</p>
+          <button type="button" class="btn btn-primary" style="width:100%;" onclick="window.cmMfaLogoutAndLogin()">${cmEsc(window.t('mfa.logoutRelogin', '登出並重新登入'))}</button>
+          <button type="button" class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="window.location.hash=''">${cmEsc(window.t('html.s58', '返回主頁'))}</button>`);
+        return false;
+      }
+      gate.innerHTML = box(`
+        <h2 style="font-size:20px; font-weight:bold; color:var(--brand-800); margin:0 0 10px;">${cmEsc(window.t('mfa.setupTitle', '設定雙重驗證'))}</h2>
+        <p style="font-size:14px; color:#555; line-height:1.7; margin:0 0 10px;">${cmEsc(window.t('mfa.setupDesc', '為保障用戶資料，管理員帳戶必須設定雙重驗證，才可以使用管理後台。設定後，每次登入除了密碼，還要輸入驗證器 App 顯示的 6 位數字驗證碼。'))}</p>
+        <p style="font-size:14px; color:#555; line-height:1.7; margin:0 0 18px;">${cmEsc(window.t('mfa.setupStep1', '第一步：在手機安裝驗證器 App，例如 Google Authenticator 或 Microsoft Authenticator。'))}</p>
+        <div id="mfa-setup-area"><button type="button" class="btn btn-primary" style="width:100%;" onclick="window.cmMfaStartSetup()">${cmEsc(window.t('mfa.start', '開始設定'))}</button></div>
+        <button type="button" class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="window.location.hash=''">${cmEsc(window.t('html.s58', '返回主頁'))}</button>`);
+      return false;
+    };
+
+    window.cmMfaLogoutAndLogin = async function() {
+      try { await window.logoutWithFirebase(); } catch (_) {}
+      window.location.hash = '';
+      setTimeout(() => { if (typeof window.openModal === 'function') window.openModal('modal-login'); }, 300);
+    };
+
+    let cmMfaSecret = null;
+    function cmLoadQrLib() {
+      if (window.qrcode) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = 'js/vendor/qrcode-generator.js?v=' + String(window.APP_VERSION || '').replace(/^v/, '');
+        el.onload = resolve; el.onerror = reject;
+        document.body.appendChild(el);
+      });
+    }
+    window.cmMfaStartSetup = async function() {
+      const area = document.getElementById('mfa-setup-area');
+      const user = auth.currentUser;
+      if (!area || !user) return;
+      area.innerHTML = `<p style="font-size:14px; color:#888; text-align:center;">${cmEsc(window.t('mfa.preparing', '準備中…'))}</p>`;
+      try {
+        await window.callCloudFunction('prepareAdminMfa', {});
+        await user.reload();
+        await user.getIdToken(true);
+        const session = await multiFactor(user).getSession();
+        cmMfaSecret = await TotpMultiFactorGenerator.generateSecret(session);
+      } catch (e) {
+        console.error('設定雙重驗證失敗:', e);
+        const msg = (e && e.code === 'auth/requires-recent-login')
+          ? window.t('mfa.needRecentLogin', '為保障帳戶安全，請先登出再登入，然後在 5 分鐘內完成設定。')
+          : (window.friendlyErrorText ? window.friendlyErrorText(e) : String(e && e.message || e));
+        area.innerHTML = `<p style="font-size:14px; color:#C0524A; line-height:1.6;">${cmEsc(msg)}</p>
+          <button type="button" class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="window.cmMfaStartSetup()">${cmEsc(window.t('mfa.retry', '再試一次'))}</button>`;
+        return;
+      }
+      const account = (window.currentUser && window.currentUser.loginId) || user.email || 'admin';
+      const url = cmMfaSecret.generateQrCodeUrl(account, window.IS_PROD_SITE ? 'ConcenMate' : 'ConcenMate 測試');
+      let qrHtml = '';
+      try {
+        await cmLoadQrLib();
+        const qr = window.qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        qrHtml = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      } catch (_) { qrHtml = ''; }
+      const key = cmMfaSecret.secretKey.replace(/(.{4})/g, '$1 ').trim();
+      area.innerHTML = `
+        <p style="font-size:14px; color:#555; line-height:1.7; margin:0 0 10px;">${cmEsc(window.t('mfa.setupStep2', '第二步：用驗證器 App 掃描以下二維碼。如果正在用手機，可以按「在驗證器 App 開啟」，或者在 App 內選擇「輸入設定金鑰」再輸入金鑰。'))}</p>
+        ${qrHtml ? `<div style="width:200px; height:200px; margin:0 auto 12px;">${qrHtml}</div>` : ''}
+        <a href="${cmEsc(url)}" class="btn btn-outline" style="display:block; text-align:center; text-decoration:none; margin-bottom:10px;">${cmEsc(window.t('mfa.openApp', '在驗證器 App 開啟'))}</a>
+        <p style="font-size:13px; color:#777; margin:0 0 4px;">${cmEsc(window.t('mfa.keyLabel', '設定金鑰：'))}</p>
+        <p style="font-family:monospace; font-size:15px; background:#F2F4F8; border-radius:8px; padding:10px; word-break:break-all; margin:0 0 16px; user-select:all;">${cmEsc(key)}</p>
+        <p style="font-size:14px; color:#555; line-height:1.7; margin:0 0 8px;">${cmEsc(window.t('mfa.setupStep3', '第三步：輸入驗證器 App 顯示的 6 位數字驗證碼，完成設定。'))}</p>
+        <input type="text" id="mfa-enroll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="input-field" style="font-size:22px; letter-spacing:6px; text-align:center;" placeholder="000000">
+        <button type="button" id="mfa-enroll-btn" class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="window.cmMfaFinishSetup()">${cmEsc(window.t('mfa.finish', '完成設定'))}</button>`;
+    };
+    window.cmMfaFinishSetup = async function() {
+      const user = auth.currentUser;
+      const input = document.getElementById('mfa-enroll-code');
+      const btn = document.getElementById('mfa-enroll-btn');
+      if (!user || !cmMfaSecret || !input) return;
+      const code = (input.value || '').replace(/\D/g, '');
+      if (code.length !== 6) { window.showToast(window.t('verify.badCode', '請輸入 6 位數字驗證碼'), ''); return; }
+      if (btn) btn.disabled = true;
+      try {
+        const assertion = TotpMultiFactorGenerator.assertionForEnrollment(cmMfaSecret, code);
+        await multiFactor(user).enroll(assertion, window.t('mfa.factorName', '驗證器 App'));
+        cmMfaSecret = null;
+        window.showToast(window.t('mfa.enrolled', '雙重驗證已設定'), '');
+        // 設定完成後有機會已經自動更新登入憑證；冇的話就要重新登入一次
+        if (await window.cmAdminMfaGate(true)) {
+          if (typeof window.checkAdminHashRoute === 'function') window.checkAdminHashRoute();
+        }
+      } catch (e) {
+        if (btn) btn.disabled = false;
+        if (e && e.code === 'auth/invalid-verification-code') {
+          window.showToast(window.t('mfa.wrongCode', '驗證碼不正確或已過期，請再試一次'), '');
+        } else if (e && e.code === 'auth/requires-recent-login') {
+          window.showToast(window.t('mfa.needRecentLogin', '為保障帳戶安全，請先登出再登入，然後在 5 分鐘內完成設定。'), '');
+        } else {
+          console.error('完成雙重驗證設定失敗:', e);
+          window.showToast(window.friendlyErrorText ? window.friendlyErrorText(e) : String(e && e.message || e), '');
+        }
+      }
+    };
+
     window.callCloudFunction = async function(name, data) {
       const fn = httpsCallable(cloudFunctions, name);
       try {
@@ -930,8 +1111,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       }
       const newPwd = document.getElementById('reset-new-password').value;
       const confirmPwd = document.getElementById('reset-confirm-password').value;
-      if (!newPwd || newPwd.length < 6) {
-        window.showToast(window.t('core.resetNewPasswordMin6', '新密碼最少需要 6 位'), '');
+      if (!newPwd || newPwd.length < 8) {
+        window.showToast(window.t('core.resetNewPasswordMin6', '新密碼最少需要 8 位'), '');
         return;
       }
       if (newPwd !== confirmPwd) {
@@ -1132,8 +1313,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         window.showToast(window.t('core.fillAllFields', '請填妥所有欄位'), '⚠️');
         return;
       }
-      if (newPwd.length < 6) {
-        window.showToast(window.t('core.changeNewPasswordMin6', '新密碼最少要 6 個字元'), '⚠️');
+      if (newPwd.length < 8) {
+        window.showToast(window.t('core.changeNewPasswordMin6', '新密碼最少要 8 個字元'), '⚠️');
         return;
       }
       if (newPwd !== confirmPwd) {
@@ -1150,7 +1331,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
 
       try {
         const credential = EmailAuthProvider.credential(window.currentUser.email, currentPwd);
-        await reauthenticateWithCredential(auth.currentUser, credential);
+        await cmWithMfa(() => reauthenticateWithCredential(auth.currentUser, credential));
         await updatePassword(auth.currentUser, newPwd);
         const form = document.getElementById('change-password-form');
         if (form) form.reset();
@@ -1188,10 +1369,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       if (btn) { btn.disabled = true; btn.innerText = window.t('profile.deleting', '正在刪除…'); }
       try {
         if (viaGoogle) {
-          await reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider());
+          await cmWithMfa(() => reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider()));
         } else {
           const credential = EmailAuthProvider.credential(window.currentUser.email, pwd);
-          await reauthenticateWithCredential(auth.currentUser, credential);
+          await cmWithMfa(() => reauthenticateWithCredential(auth.currentUser, credential));
         }
         await auth.currentUser.getIdToken(true);
         await window.callCloudFunction('deleteMyAccount', { confirm: 'DELETE' });
@@ -1228,7 +1409,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       try {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        const cred = await signInWithPopup(auth, provider);
+        const cred = await cmWithMfa(() => signInWithPopup(auth, provider));
         window.closeModal('modal-login');
         // 已有帳戶資料：onAuthStateChanged 會照常登入；未有：會自動顯示「完成註冊」
         const snap = await getDoc(doc(db, 'users', cred.user.uid)).catch(() => null);
@@ -1472,7 +1653,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
         }
         const authEmail = mapSnap.data().authEmail;
 
-        const userCredential = await signInWithEmailAndPassword(auth, authEmail, password);
+        const userCredential = await cmWithMfa(() => signInWithEmailAndPassword(auth, authEmail, password));
         const user = userCredential.user;
 
         const userDocRef = doc(db, "users", user.uid);
@@ -2468,7 +2649,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/fireba
       const pw = document.getElementById('reg-password').value;
       const pw2 = document.getElementById('reg-password-confirm').value;
       if (!/^[A-Za-z0-9_]{3,20}$/.test(loginId)) { window.showToast(window.t('core.accountIdFormatInvalid', '帳號 ID 格式要是 3-20 個英文字母／數字／底線'), '⚠️'); return; }
-      if (!pw || pw.length < 6) { window.showToast(window.t('reg.passwordTooShort', '密碼最少要有 6 位'), '⚠️'); return; }
+      if (!pw || pw.length < 8) { window.showToast(window.t('reg.passwordTooShort', '密碼最少要有 8 位'), '⚠️'); return; }
       if (pw !== pw2) { window.checkRegisterPasswordMatch(); window.showToast(window.t('core.registerPasswordMismatch', '兩次輸入的密碼不一致，請重新確認'), '⚠️'); return; }
       const next = document.getElementById('reg-next-btn');
       if (next) next.disabled = true;

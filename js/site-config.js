@@ -221,8 +221,10 @@ window.ensureAdminPanelLoaded = function () {
       const appEl = document.querySelector('.app-container');
       const adminEl = document.getElementById('admin-panel-container');
       const deniedEl = document.getElementById('admin-denied-container');
+      const mfaGateEl = document.getElementById('admin-mfa-gate');
 
       if (!wantsAdmin) {
+        if (mfaGateEl) mfaGateEl.style.display = 'none';
         if (appEl) appEl.style.display = '';
         if (adminEl) adminEl.style.display = 'none';
         if (deniedEl) deniedEl.style.display = 'none';
@@ -259,6 +261,21 @@ window.ensureAdminPanelLoaded = function () {
         });
         return;
       }
+
+      // v1.266.0：管理員一定要用雙重驗證登入先可以入後台；未設定就顯示設定畫面
+      if (typeof window.cmAdminMfaGate === 'function' && window._cmMfaOkUid !== (window.currentUser && window.currentUser.uid)) {
+        if (appEl) appEl.style.display = 'none';
+        if (adminEl) adminEl.style.display = 'none';
+        if (deniedEl) deniedEl.style.display = 'none';
+        window.cmAdminMfaGate().then((ok) => {
+          if (ok && window.location.hash === '#admin') {
+            window._cmMfaOkUid = window.currentUser && window.currentUser.uid;
+            checkAdminHashRoute();
+          }
+        });
+        return;
+      }
+      if (mfaGateEl) mfaGateEl.style.display = 'none';
 
       if (appEl) appEl.style.display = 'none';
       if (deniedEl) deniedEl.style.display = 'none';
