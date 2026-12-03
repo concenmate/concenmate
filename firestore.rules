@@ -866,14 +866,8 @@ service cloud.firestore {
     match /tutorAds/{adId} {
       allow read: if request.auth != null;
       allow create, delete: if isSuperAdmin(database);
-      // v1.259.0：其他用戶只可以將點擊次數（clicks）或曝光次數（views）加 1
-      allow update: if isSuperAdmin(database) ||
-        (request.auth != null &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks']) &&
-         request.resource.data.clicks == resource.data.get('clicks', 0) + 1) ||
-        (request.auth != null &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views']) &&
-         request.resource.data.views == resource.data.get('views', 0) + 1);
+      // v1.267.0：點擊／曝光次數改由伺服器（recordAdEvent）統計，前端不可以再直接加 1
+      allow update: if isSuperAdmin(database);
     }
     // v1.263.0：廣告每日統計（只存總數，由 recordAdEvent 伺服器寫入）——只限管理員讀取
     match /tutorAdStats/{adId}/{rest=**} {
@@ -1032,10 +1026,8 @@ service cloud.firestore {
     match /tutors/{uid} {
       allow read: if request.auth != null;
       allow create, delete: if false;
-      // v1.257.0：其他已登入用戶打開導師頁時，只可以將 profileViews 加 1（瀏覽統計）
-      allow update: if request.auth != null && request.auth.uid != uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileViews']) &&
-        request.resource.data.profileViews == resource.data.get('profileViews', 0) + 1;
+      // v1.267.0：導師頁瀏覽次數改由伺服器（recordTutorView）統計，前端不可以直接寫
+      allow update: if false;
     }
     // v1.257.0：導師自助申請地區補習廣告——只限已批准導師提交（狀態一定係 pending），
     // 本人及管理員可讀；只有超級管理員可以批核；未處理的申請本人可以撤回
@@ -1091,13 +1083,10 @@ service cloud.firestore {
       allow read: if request.auth != null &&
         (resource.data.status == 'published' || resource.data.tutorUid == request.auth.uid || isAdmin(database));
       allow create: if false;
-      allow update: if request.auth != null && (
-        (resource.data.tutorUid == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'priceCents', 'updatedAt'])) ||
-        // v1.257.0：其他已登入用戶預覽已上架教材時，只可以將 previewCount 加 1
-        (resource.data.status == 'published' && resource.data.tutorUid != request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['previewCount']) &&
-          request.resource.data.previewCount == resource.data.get('previewCount', 0) + 1));
+      // v1.267.0：預覽次數改由伺服器（recordTutorView）統計，其他用戶不可以再直接加 1
+      allow update: if request.auth != null &&
+        resource.data.tutorUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'priceCents', 'updatedAt']);
       allow delete: if false;
     }
 

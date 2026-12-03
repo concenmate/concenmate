@@ -4792,3 +4792,48 @@ exports.prepareAdminMfa = onCall(async (request) => {
   if (!u.emailVerified) await admin.auth().updateUser(uid, { emailVerified: true });
   return { ok: true };
 });
+
+// ---------- v1.267.0：導師頁瀏覽次數／教材預覽次數（伺服器統計） ----------
+// 之前由前端直接將 profileViews／previewCount 加 1，有心人可以寫程式不停加；
+// 而家改由呢度統計：唔計自己睇自己，每個帳戶每小時最多 200 次，
+// 同一個帳戶同一頁 30 分鐘內只計一次。
+const tutorViewCounter = new Map();
+const tutorViewSeen = new Map();
+exports.recordTutorView = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "請先登入會員");
+  const d = request.data || {};
+  const kind = d.kind === "note" ? "note" : (d.kind === "profile" ? "profile" : "");
+  const id = typeof d.id === "string" ? d.id : "";
+  if (!kind || !/^[A-Za-z0-9_-]{5,64}$/.test(id)) throw new HttpsError("invalid-argument", "資料不正確");
+  const now = Date.now();
+  const rec = tutorViewCounter.get(uid);
+  if (rec && now - rec.start < 3600 * 1000) {
+    if (rec.n >= 200) return { ok: false };
+    rec.n++;
+  } else {
+    tutorViewCounter.set(uid, { start: now, n: 1 });
+    if (tutorViewCounter.size > 5000) tutorViewCounter.clear();
+  }
+  const seenKey = `${uid}|${kind}|${id}`;
+  const last = tutorViewSeen.get(seenKey);
+  if (last && now - last < 30 * 60 * 1000) return { ok: true, skipped: true };
+  tutorViewSeen.set(seenKey, now);
+  if (tutorViewSeen.size > 20000) tutorViewSeen.clear();
+  const inc = admin.firestore.FieldValue.increment(1);
+  if (kind === "profile") {
+    if (id === uid) return { ok: true, skipped: true };
+    const ref = db.doc(`tutors/${id}`);
+    const snap = await ref.get();
+    if (!snap.exists) return { ok: false };
+    await ref.update({ profileViews: inc });
+  } else {
+    const ref = db.doc(`tutorNotes/${id}`);
+    const snap = await ref.get();
+    if (!snap.exists) return { ok: false };
+    const n = snap.data();
+    if (n.status !== "published" || n.tutorUid === uid) return { ok: true, skipped: true };
+    await ref.update({ previewCount: inc });
+  }
+  return { ok: true };
+});

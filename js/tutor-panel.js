@@ -260,7 +260,8 @@ window.applyRoleBasedSidebar = function() {
           + ((t.publicContact || t.publicInstagram) ? `<p style="font-size:12px; color:#8A90A0; margin-top:8px; line-height:1.6;">${window.t('tutorview.contactSafety', '未滿 18 歲的同學，請在家長或監護人同意下聯絡導師。補習安排及收費由導師與學生自行商討，書伴不參與。')}</p>` : '');
       }
       if (!isSelfPreview) {
-        countOnce('t:' + uid, () => window.fs.updateDoc(window.fs.doc(window.db, 'tutors', uid), { profileViews: window.fs.increment(1) }).catch(() => {}));
+        // v1.267.0：改由伺服器統計（防止有人直接改數字）
+        countOnce('t:' + uid, () => window.callCloudFunction('recordTutorView', { kind: 'profile', id: uid }).catch(() => {}));
       }
       if (followerCountEl) followerCountEl.innerText = u.followerCount || 0;
       if (window.currentUser && uid !== window.currentUser.uid && typeof window.renderFollowButton === 'function') {
@@ -1539,7 +1540,7 @@ window.applyRoleBasedSidebar = function() {
       if (!n.previewStoragePath) { window.showToast(window.t('tutorview.noPreviewSet', '這份教材尚未設定預覽頁'), '⚠️'); return; }
       showPdfPreviewModal(n.previewStoragePath, window.t('tutorview.previewTitlePrefix', '預覽：') + (n.title || ''));
       if (window.currentUser && n.tutorUid !== window.currentUser.uid) {
-        countOnce('n:' + noteId, () => window.fs.updateDoc(window.fs.doc(window.db, 'tutorNotes', noteId), { previewCount: window.fs.increment(1) }).catch(() => {}));
+        countOnce('n:' + noteId, () => window.callCloudFunction('recordTutorView', { kind: 'note', id: noteId }).catch(() => {}));
       }
     } catch (err) {
       window.showToast(window.t('tutorview.openFileFailedTemplate', '開啟檔案失敗：{msg}').replace('{msg}', err.message || err), '❌');
