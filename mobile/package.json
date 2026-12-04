@@ -1,0 +1,27 @@
+{
+  "name": "concenmate-mobile",
+  "private": true,
+  "description": "書伴 ConcenMate 手機 App（Capacitor）。網站程式放在 ../web，打包時由 scripts/sync-web.sh 複製到 www/",
+  "scripts": {
+    "sync:dev": "bash scripts/sync-web.sh dev && bash scripts/use-firebase.sh dev && npx cap sync",
+    "sync:prod": "bash scripts/sync-web.sh prod && bash scripts/use-firebase.sh prod && npx cap sync",
+    "android": "npx cap open android",
+    "bundle:dev": "bash scripts/make-bundle.sh dev",
+    "bundle:prod": "bash scripts/make-bundle.sh prod",
+    "ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor/android": "8.6.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "^8.6.2",
+    "@capacitor/push-notifications": "^8.1.3",
+    "@capacitor/screen-orientation": "^8.0.2",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capgo/capacitor-updater": "^8.54.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

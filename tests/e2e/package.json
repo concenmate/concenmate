@@ -1,0 +1,14 @@
+{
+  "name": "concenmate-e2e-tests",
+  "private": true,
+  "description": "ConcenMate 自動化瀏覽器測試（Playwright），只會連去 Staging（concenmate-dev），唔會掂到正式站資料",
+  "scripts": {
+    "test": "playwright test",
+    "test:watch": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "dotenv": "^16.4.5"
+  }
+}

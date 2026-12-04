@@ -1,0 +1,32 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+    
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+        classpath 'com.google.gms:google-services:4.4.4'
+
+        // NOTE: Do not place your application dependencies here; they belong
+        // in the individual module build.gradle files
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    // 桌面資料夾有 iCloud 同步，會把編譯中途的檔案複製成「xxx 2.png」，令編譯失敗。
+    // 所以把所有編譯暫存檔放在桌面以外：~/.concenmate-android-build/
+    layout.buildDirectory = new File(System.getProperty('user.home'), ".concenmate-android-build/${project.name}")
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

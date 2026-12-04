@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "85883990627",
+    "project_id": "concenmate-dev",
+    "storage_bucket": "concenmate-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:85883990627:android:e15d5fc152d1ebb0dfbe56",
+        "android_client_info": {
+          "package_name": "com.concenmate.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGt32WNURkxD9zhtMkHEWJAH8ebl3Fty4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

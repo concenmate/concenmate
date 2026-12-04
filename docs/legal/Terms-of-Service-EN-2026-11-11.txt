@@ -1,0 +1,96 @@
+Welcome to ConcenMate (the "Service"). The Service is operated by ConcenMate ("we", "us" or "our"). These Terms of Service (the "Terms") form a legally binding agreement between you (the "user" or "you") and us. If there is any inconsistency between this English version and the Traditional Chinese version, the Traditional Chinese version shall prevail.
+
+By registering an account or using any feature of the Service in any way, you confirm that you have read, understood and agreed to all of these Terms and agree to be bound by them. If you are under 18, you confirm that you have obtained the consent of your parent or guardian to use the Service. If you do not agree with any part of these Terms, please stop using the Service immediately.
+
+# Article 1  The Service
+The Service provides online study rooms (including video and voice features), live study streaming (Study with me), study progress tracking (levels, experience points and sticker collections), friends and instant messaging, a Q&A forum and other features. We reserve the right to add, change, suspend or discontinue any feature of the Service at any time without prior notice.
+
+# Article 2  Account Registration and User Responsibilities
+(1) The information you provide when registering (including your login ID and email address) must be true, accurate and complete;
+(2) You are responsible for keeping your password secure, and must not transfer, lend or otherwise make your account available to anyone else;
+(3) Unless there is evidence that your account has been accessed by a third party without authorisation, all activity under your account is deemed to have been carried out by you, and you are fully responsible for it;
+(4) Unless we agree otherwise in writing, each user may hold only one account.
+(5) Only users whose education level is secondary school, who are under 20, and who have verified a school-issued email address have a "Secondary Student Account" and may use the Service's designated secondary-student features (including the Secondary Study Rooms); all other users have a "General Account". Users must confirm their current education level each school year (from 1 September). If a user gives a false education level or age, or uses another person's school email, we may withdraw their Secondary Student Account status and act under Article 7.
+
+# Article 3  Code of Conduct
+When using the Service, you must follow the rules below and must not:
+
+(1) upload, post or send any content that is unlawful, obscene, violent, threatening, infringes the rights of others, or is discriminatory (including but not limited to instant messages, avatar images, forum posts and comments);
+(2) impersonate any other person or provide false personal information;
+(3) attempt in any way (including but not limited to using browser developer tools) to bypass, damage or tamper with the Service's points and experience mechanisms;
+(4) interfere with or disrupt the normal operation of the Service, including but not limited to denial-of-service (DDoS) attacks, sending spam in bulk, or abusing system resources (for example, opening a large number of study rooms without reason);
+(5) access other users' accounts or personal data without authorisation;
+(6) use the Service for any purpose that breaches the laws of the Hong Kong Special Administrative Region;
+(7) record another user's camera image or sound in a video study room by screenshot, photograph, video, audio recording or any other means without that user's consent, or publish, repost or share such content on any platform outside the Service (including but not limited to social media). When the "group photo" feature is used, the image of any user who has not turned on "allow group photo" is automatically covered with a mosaic, and you must not remove or circumvent that mosaic in any way.
+
+If you breach any of the above rules, we may suspend or terminate your account and, in serious cases, we reserve all rights to take legal action. The Service has a reporting system that lets users report content or behaviour that breaks the rules; reports are reviewed and handled by our management team.
+
+# Article 4  User-Generated Content
+You keep the intellectual property rights in the content you post on the Service (including but not limited to instant messages, forum posts and comments, "User-Generated Content"). However, you grant us a non-exclusive, royalty-free, worldwide licence to use your User-Generated Content to the extent necessary to operate and provide the Service (including displaying, storing and transmitting it).
+
+We reserve the right to remove any User-Generated Content that breaches these Terms without prior notice.
+
+# Article 4A  Live Streaming (Study with me)
+(1) A user may use the live streaming feature ("Live Stream") to broadcast their own camera image to other users only if they are aged 16 or above (based on the date of birth given at registration) and their accumulated qualifying study days on the Service reach the requirement we set from time to time. There is no age limit for watching a Live Stream. We may change the requirements (including the minimum age), suspend or withdraw any user's streaming eligibility, or suspend or discontinue the Live Stream feature at any time without prior notice. If a user gives a false date of birth, we may withdraw their streaming eligibility.
+
+(2) A user under 18 ("Minor User") must confirm that they have obtained the consent of their parent or guardian before starting a Live Stream for the first time. We may ask the user for proof of that consent and may suspend their streaming eligibility if it cannot be provided.
+
+(3) A user who is streaming (the "Streamer") must ensure that the stream only shows studying or learning activities, and must not, during the stream:
+1. show or reveal any personal data that could identify the Streamer or anyone else or their location, including but not limited to home address, phone number, school name, school uniform or school badge;
+2. show the image or voice of any other person without that person's consent;
+3. show any pornographic, violent, hateful, dangerous or unlawful content;
+4. carry out any commercial promotion or advertising.
+
+(4) Users watching a Live Stream ("Viewers") must be logged in to the Service. Viewers may only post text comments, and must not in their comments:
+1. post any contact details, including but not limited to social media accounts, phone numbers, messaging app accounts or website addresses, or ask the Streamer for contact details;
+2. make any harassing, threatening, discriminatory, sexually suggestive or indecent remarks;
+3. ask the Streamer to do anything unrelated to studying or learning.
+The Service automatically filters some inappropriate words and contact details, but this does not mean we guarantee the content of any comment.
+
+(5) The Service does not provide private messaging or tipping between Streamers and Viewers.
+
+(6) Streamers may delete comments in their own stream and block individual Viewers. We may end any Live Stream or delete any comment at any time without prior notice.
+
+(7) To handle reports and protect users' safety, we keep stream records and comments; the retention period is set out in our Privacy Policy. We do not record or store Live Stream video. You must not record, capture or forward another user's Live Stream; Article 3(7) applies.
+
+(8) Video quality, delay and the number of people who can watch at the same time depend on network conditions and our system arrangements, and we do not guarantee them.
+
+# Article 5  Fees and Subscriptions
+At the time these Terms take effect, the Service has no paid features and all current features are free. If we introduce paid or subscription services in future, we will publish separate fee terms (including payment methods and refund policy) and obtain your express consent before you use them.
+
+# Article 6  Availability of the Service and Disclaimer
+(1) The Service is provided "as is" and "as available". We do not guarantee that it will be uninterrupted, error-free or completely secure;
+(2) The Service relies on third-party infrastructure (including but not limited to Google Firebase, GitHub Pages, Cloudflare, Vultr and EmailJS). We are not directly responsible if the Service cannot operate normally because of a failure or interruption of those third-party services;
+(3) The video study room feature relies on peer-to-peer real-time communication technology (WebRTC) that connects users directly. Connection quality may be affected by users' network environment and device performance, and we do not guarantee it;
+(4) The Live Stream feature sends video through servers we rent (provided by Vultr). Playback may be delayed, lower in quality or interrupted;
+(5) To the maximum extent permitted by the laws of Hong Kong, we are not liable for any direct, indirect, incidental, special or consequential loss or damage arising from the use of, or inability to use, the Service.
+
+# Article 7  Suspension and Termination of Accounts
+(1) You may stop using the Service at any time, or apply to delete your account in accordance with our Privacy Policy.
+
+(2) Any user may report content or behaviour that breaches these Terms. A report is only added to the reported user's violation record after our management team has reviewed it and confirmed it.
+
+(3) Confirmed violations are handled as follows:
+1. First violation: account suspended for 3 days;
+2. Second violation: account suspended for 14 days;
+3. Third violation: account permanently terminated.
+We may adjust the number of suspension days from time to time and will announce any change within the Service.
+
+(4) For serious violations, including but not limited to sexual harassment, making inappropriate requests to or contact with Minor Users, threatening anyone's personal safety, posting inappropriate content involving children, or any conduct suspected to be a criminal offence, we may permanently terminate the user's account immediately without following paragraph (3), and we reserve the right to pass the relevant information to law enforcement agencies.
+
+(5) While an account is suspended, the user cannot log in or use any feature of the Service. The account is restored automatically when the suspension ends.
+
+(6) A user whose account has been permanently terminated must not register again in any way, or continue to use the Service through another account.
+
+(7) If you disagree with a decision, you may apply for a review within 14 days after your account is suspended or terminated, using the contact details in Article 10. We will make a review decision within a reasonable time, and that decision is final.
+
+(8) In addition to the above, if we reasonably suspect that a user is abusing the Service, or for other reasonable grounds, we reserve the right to suspend or terminate the user's account and will, where practicable, notify the user in advance, except in cases involving malicious conduct.
+
+# Article 8  Changes to these Terms
+We may revise these Terms at any time. Any material change will be announced on the Service's website, and the "Last updated" date at the top of this document will be updated. If you continue to use the Service after a change is announced, you are deemed to have accepted the revised Terms.
+
+# Article 9  Governing Law and Jurisdiction
+These Terms are governed by and interpreted in accordance with the laws of the Hong Kong Special Administrative Region. Both parties submit to the non-exclusive jurisdiction of the courts of the Hong Kong Special Administrative Region for any dispute arising from or relating to these Terms.
+
+# Article 10  Contact Us
+If you have any questions about these Terms, please contact us by email: support@concenmate.com

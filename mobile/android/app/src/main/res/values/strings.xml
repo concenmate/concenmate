@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">書伴 ConcenMate</string>
+    <string name="title_activity_main">書伴 ConcenMate</string>
+    <string name="package_name">com.concenmate.app</string>
+    <string name="custom_url_scheme">com.concenmate.app</string>
+</resources>

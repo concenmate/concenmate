@@ -1,0 +1,100 @@
+ConcenMate 書伴 (the "Service") is operated and managed by ConcenMate 書伴 ("we", "us" or "our"). We take the privacy of our users ("you") seriously and are committed to complying with the Personal Data (Privacy) Ordinance (Cap. 486 of the Laws of Hong Kong, the "Ordinance") and the six Data Protection Principles set out in its Schedule 1.
+
+By signing in to, using or accessing the Service in any way, you confirm that you have read, understood and agreed to all of the terms of this Privacy Policy (the "Policy"). If you do not agree with any part of this Policy, please stop using the Service immediately.
+
+# Section 1　Scope of this Policy
+This Policy applies when you use the Service through concenmate.com and any of its subdomains, or through the Service's Android and iOS apps. If you are under 18, we recommend that you read this Policy with your parent or guardian and that they consent to your use of the Service.
+
+# Section 2　Types of data we collect
+To provide the Service, we may collect the following types of data:
+(1) Account data: login ID, email address, contact email, password and display name, collected when you register. Your password is encrypted by the Firebase Authentication service and cannot be read by us. If you choose to register or sign in with a Google account, we only obtain your email address from Google to identify your account;
+(2) Public ID: a six-character code assigned automatically by the system, which other users can use to find you and add you as a friend. It is separate from your login ID, and other users cannot find out your login ID from it;
+(3) Profile data: year and month of birth, education level, grade, school, school district, favourite and least favourite subjects, and avatar. Some of this is collected when you register; the rest is provided by you when you "Complete your profile";
+(4) Student verification data: the school email address that secondary school students use to verify their identity, and the record of each school year's education confirmation. Your school email is used only for verification and is never made public;
+(5) Study records: total study hours, experience points, level, points, gacha tickets, sticker collection and gacha history, recorded automatically as you use the Service;
+(6) Photos: study photos and avatars you upload, and photos attached to questions and answers in the Q&A section;
+(7) Social interaction data: friend list, follow records, instant messages, and questions and answers in the Q&A section, collected when you choose to use these features;
+(8) Study room and video data: room settings, join and leave times, and the coordination messages needed to set up video connections, collected when you use the video study room;
+(9) Live streaming data: stream title, subject, start and end times, viewer count, stream comments, block records, and, for users under 18, the confirmation that a parent or guardian has consented to live streaming, collected when you use the live streaming feature;
+(10) Report data: the content of a report and any supporting evidence (including screenshots), collected when you submit a report;
+(11) Violation and suspension records: recorded when we handle reports;
+(12) Push notification data: if you turn on push notifications in the app, we store your device's notification token and your notification settings;
+(13) Tutoring information consent record: whether you have agreed to receive information about tutors, tutoring centres and learning resources, and when you agreed or withdrew;
+(14) Tutor application data: if you apply to become a tutor, the name students should call you, gender, year and month of birth, status (studying or graduated), school or university, major, Instagram username, subjects you teach, districts you teach in and whether you teach online, collected when you submit your tutor application; as well as any public contact details a tutor chooses to provide, and the ad content and contact details provided when applying for a district tutoring ad;
+(15) Technical data: browser type, device information, Internet Protocol (IP) address and error reports, recorded automatically by our infrastructure when you connect to the Service.
+
+Special note on video and audio: The video study room uses peer-to-peer real-time communication technology (WebRTC). Your camera and microphone feed is normally sent directly between browsers; if a direct connection cannot be made, it is relayed in encrypted form through Cloudflare's relay servers. For live streaming, the streamer's camera feed is relayed to viewers in real time through a streaming server we rent (provided by Vultr and located in Japan). All of this video and audio is transmitted in real time only; we do not record or store it. Our database is used only to exchange the coordination (signalling) messages needed to set up connections.
+
+We do not collect your identity document number, home address, phone number, or credit card or other payment details. The Service does not currently have any paid features.
+
+# Section 3　Whether providing data is required or voluntary
+To register an account, you must provide a login ID, email address, password and display name; if you do not, we cannot create an account for you. Your year and month of birth, education level, grade, school, district and subjects are voluntary. However, eligibility for some features depends on your age or education level, including the secondary school study room, the public study room, live streaming and the school leaderboard. If you do not provide this data, or your student status has not been verified, you may not be able to use these features. To apply to become a tutor, you must provide the tutor application data listed in Section 2, item (14); if you do not, we cannot process your tutor application.
+
+# Section 4　Purposes of collecting data
+We collect and process your personal data only for the following purposes:
+(1) to provide and maintain the core features of the Service, including sign-in, study rooms, study progress tracking, leaderboards and social features;
+(2) to decide which study rooms and features you can use based on your age and education level, to keep users under 18 safe;
+(3) to keep accounts secure and prevent misuse, including detecting unusual activity, reviewing uploaded photos, handling reports and enforcing our Terms of Service;
+(4) to send email verification, school email verification and password reset messages (see Section 7), and to send push notifications you have chosen to receive;
+(5) to analyse and improve the features and experience of the Service, and to detect and fix errors;
+(6) to review tutor applications and verify tutors' identity, including by sending applicants a confirmation message on Instagram.
+Direct marketing: We use your personal data for direct marketing only with your consent. If you tick "I'd like to receive information about tutors and tutoring centres" in "My Account", we will use your district, grade and subjects to show you information about tutors, tutoring centres and learning resources that we have vetted, within the Service. You can choose whether to agree when you register, or later in "My Account". We do not give your personal data to any tutor, tutoring centre or other third party for direct marketing. You can untick this at any time in "My Account", or tell us using the contact details in Section 12; we will then stop using your personal data for direct marketing, free of charge. Apart from this, we do not use your personal data for any other direct marketing.
+
+Advertising: Some pages of the Service (such as the study leaderboard, the materials centre and the study room lobby) may show ads for tutoring services, clearly marked "Ad". These ads are generally chosen by what the page is showing (such as the district displayed). Only if you choose to receive tutoring information will the Service choose district ads based on the district of your school; you can withdraw this choice at any time in "My Account". We do not give your personal data to advertisers. Ad impressions and clicks are counted only as totals: the Service counts how many times ads are viewed and clicked by grade, school district, age group and account type, keeping only the totals. We do not record which ads any individual user has viewed or clicked, and we do not give advertisers any information that identifies individuals.
+
+# Section 5　Data visible to other users
+To provide social features, the following data is visible to other users of the Service: your display name, public ID, avatar, grade, favourite and least favourite subjects, total study hours, experience points, level, account type, and follower and following counts. On your profile, your school is shown only to your friends. However, if you have entered your school, your display name, avatar, grade and study hours will appear on your school's and district's study leaderboards, so other users can see your school and district from the leaderboards. By default, your study photos are visible only to you and your friends; if you set your study photos to public in "My Account", all signed-in users can see them. Questions, answers and attached photos that you post in the Q&A section are visible to all signed-in users.
+
+Your login ID, email address, contact email, year and month of birth and school email are never shown to other users.
+
+Tutors: Once a tutor application is approved, the tutor's name, gender, school or university, major, subjects taught, districts taught in, whether they teach online and any public contact details the tutor chooses to provide may be shown to other signed-in users within the Service. Lesson arrangements and fees are agreed between the tutor and the student; we are not involved. A tutor's year and month of birth are never made public. A tutor's Instagram username is used by us to verify their identity, and is shown to other signed-in users only if the tutor chooses to display it on their tutor page and it has been verified by us.
+
+Live streaming: During a live stream, the streamer's display name, stream title, subject and camera feed are visible to all signed-in users of the Service. Comments posted by viewers, together with their display names, are visible to all viewers of that stream.
+
+# Section 6　Where data is stored and security measures
+Your personal data is stored in Google Firebase (including the Firestore database and Cloud Storage), which is provided by Google Cloud Platform. All data is encrypted in transit using HTTPS/TLS. We have also put in place the following security measures:
+(1) Firebase App Check (with reCAPTCHA Enterprise), to identify and block access requests that do not come through normal channels;
+(2) database and storage access rules, which allow users to access only their own data or data they are permitted to see, and allow only authorised administrators to access admin features;
+(3) limits on how much data can change at once, capping single changes to sensitive values such as study progress to prevent tampering;
+(4) limits on how often actions such as password resets and sign-ins can be attempted, to prevent abuse;
+(5) automatic daily database backups, kept for seven days, so that data can be restored if something goes wrong.
+
+# Section 7　Disclosure, third-party service providers and cross-border transfers
+We do not sell or rent your personal data to any third party. However, to provide the technical support the Service needs, we pass limited data to the following third-party service providers:
+(1) Google Firebase and Google Cloud — database, authentication, file storage, server computing, push notifications and anti-abuse services;
+(2) Google Cloud Vision — automatically checks avatars and photos you upload for inappropriate content. Photos are analysed in real time only;
+(3) EmailJS — sends email verification, school email verification and password reset messages, and only handles the relevant email addresses;
+(4) Cloudflare — provides relay servers for the video study room, and only relays encrypted video and audio in real time;
+(5) Vultr — provides the live streaming server, and only relays live video in real time;
+(6) Sentry — collects error reports (including browser type, device information and the page where the error occurred), used to detect and fix errors;
+(7) Apple and Google — if you use the app and turn on push notifications, notifications are delivered to your device through the Apple Push Notification service or Firebase Cloud Messaging;
+(8) Meta Platforms (Instagram) — when verifying a tutor's identity, we send the applicant a confirmation message on Instagram.
+
+The servers of these providers may be located outside Hong Kong (including in Asia, the United States and Europe). We transfer to these places only the data needed to provide the Service, and we choose only providers with reasonable data security measures.
+
+If we are required by legal process to disclose your personal data, we will comply as required by law and, where the law allows, notify you in advance. Where a suspected criminal offence or child safety is involved, we may disclose relevant data to law enforcement as permitted by law.
+
+# Section 8　Automated review
+To keep users (especially users under 18) safe, the Service automatically reviews avatars, study photos and Q&A photos that you upload. Photos found likely to contain inappropriate content will not be posted, or will be removed automatically and passed to an administrator for review. If you believe a review result is wrong, you can ask for it to be reviewed again using the contact details in Section 12.
+
+# Section 9　Cookies and local storage
+The Service uses your browser's local storage (including localStorage and IndexedDB) to remember your sign-in status, language setting and some display settings, so that you do not need to sign in or set things up every time, and so that pages load faster. This data is stored on your own device. The Service does not use advertising cookies and does not use third-party tracking cookies to monitor your browsing on other websites.
+
+# Section 10　Users under 18
+We understand that many of our users are students under 18. To protect them, the Service has the following measures: junior secondary students (S1 to S3) can only use the verified secondary school study room; live streaming is available only to users aged 16 or above; and all uploaded photos are reviewed automatically. If you are a parent or guardian and find that your child has created an account without your consent, or you wish to access, correct or delete your child's personal data, please contact us using the details in Section 12. We will handle such requests as a priority.
+
+# Section 11　Your rights and data retention
+Under the Ordinance, you have the following rights regarding the personal data we hold about you:
+(1) Right of access: you may request access to the personal data we hold about you;
+(2) Right of correction: you can correct most of your data yourself in "My Account", or ask us to correct inaccurate data;
+(3) Right of deletion: you can delete your account yourself in "My Account", and the system will delete your account and personal data immediately;
+(4) Right to stop using the Service: you may stop using the Service at any time, or turn off push notifications in settings.
+We will respond to a data access request within 40 days of receiving it. We may charge a fee that is not excessive for handling a data access request.
+
+Data retention: We keep your personal data for as long as your account remains active. Live stream records and stream comments are kept for 90 days after the stream ends and are then deleted automatically. After your account is deleted, your personal data is removed from the database, but backups may keep it for up to seven days before it is deleted automatically. Violation and suspension records are kept while your account exists; if an account is permanently terminated, we continue to keep these records to handle appeals and prevent re-registration. This does not apply to anonymised statistics that cannot identify any individual, or to data we must keep to meet legal obligations.
+
+# Section 12　Contact us
+If you have any questions about this Policy, or wish to exercise any of the rights in Section 11, please contact us by email at support@concenmate.com
+
+# Section 13　Changes to this Policy
+We reserve the right to change this Policy at any time. Any significant change will be announced on the Service's website, and the "Last updated" date at the top of this document will be updated. We recommend that you check this Policy regularly to stay informed. If you continue to use the Service after a change is announced, you are deemed to have accepted the change.

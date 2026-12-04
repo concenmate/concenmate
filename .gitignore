@@ -3,3 +3,10 @@ node_modules/
 *.log
 .env
 .env.*
+!.env.example
+# 測試輸出
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+# App 打包輸出（由 scripts 產生）
+mobile/www/
+mobile/dist/

@@ -1,0 +1,14 @@
+[
+  {
+    "origin": [
+      "https://concenmate.com",
+      "https://www.concenmate.com",
+      "https://concenmate.github.io",
+      "https://localhost",
+      "capacitor://localhost"
+    ],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length", "Content-Range", "Range"],
+    "maxAgeSeconds": 3600
+  }
+]

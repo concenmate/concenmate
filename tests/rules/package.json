@@ -1,0 +1,12 @@
+{
+  "name": "concenmate-rules-tests",
+  "private": true,
+  "description": "ConcenMate Firestore rules 自動測試（喺本機模擬器行，唔會掂到真網站資料）",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-concenmate \"node --test tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1"
+  }
+}
