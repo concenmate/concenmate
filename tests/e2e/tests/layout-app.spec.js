@@ -2,6 +2,7 @@
 // 逐個主要分頁打開，自動檢查常見排版問題，並且每頁截一張圖放喺
 // test-results/layout-app/。只係「睇」，唔會改動任何資料。
 const { test, expect, webkit } = require('@playwright/test');
+const { useStagingAccess } = require('./access');
 const h = require('./helpers');
 
 const DEVICES = [
@@ -82,6 +83,7 @@ for (const d of DEVICES) {
       viewport: { width: d.width, height: d.height },
       deviceScaleFactor: 2, isMobile: d.mobile, hasTouch: d.mobile, locale: 'zh-HK',
     });
+    await useStagingAccess(context);
     await context.addInitScript(() => { try { localStorage.setItem('concenmate_lang', 'zh-Hant'); } catch (e) {} });
     const page = await context.newPage();
     page.label = `學生A-${d.name}`;

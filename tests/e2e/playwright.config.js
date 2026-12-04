@@ -5,8 +5,9 @@
 require('dotenv').config();
 const { defineConfig } = require('@playwright/test');
 
-const stagingUrl = process.env.STAGING_URL || 'https://concenmate.github.io/concenmate-staging/';
-if (/concenmate\.com/i.test(stagingUrl)) {
+const stagingUrl = process.env.STAGING_URL || 'https://staging.concenmate.com/';
+// 只擋正式網站（concenmate.com／www.concenmate.com），staging.concenmate.com 可以
+if (/^https?:\/\/(www\.)?concenmate\.com(\/|$)/i.test(stagingUrl)) {
   throw new Error('STAGING_URL 指向咗正式站 concenmate.com！測試只可以喺 Staging 行。');
 }
 

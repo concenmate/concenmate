@@ -1,7 +1,8 @@
 // 測試共用嘅小工具：開「學生」瀏覽器、登入、去溫習室等
 const { expect } = require('@playwright/test');
+const { useStagingAccess } = require('./access');
 
-const STAGING_URL = process.env.STAGING_URL || 'https://concenmate.github.io/concenmate-staging/';
+const STAGING_URL = process.env.STAGING_URL || 'https://staging.concenmate.com/';
 
 function requireEnv(name) {
   const v = process.env[name];
@@ -27,6 +28,7 @@ async function newStudent(browser, label) {
     permissions: ['camera', 'microphone'],
     recordVideo: { dir: 'test-results/videos/' + label },
   });
+  await useStagingAccess(context);
   const page = await context.newPage();
   page.on('pageerror', (err) => console.log(`[${label} 頁面錯誤] ${err.message}`));
   page.webrtcLog = [];

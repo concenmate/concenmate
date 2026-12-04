@@ -3,8 +3,9 @@
 // 圖放喺 test-results/layout/，方便你自己用眼再睇一次。
 // 唔使登入，唔會改動任何資料。
 const { test, expect, webkit } = require('@playwright/test');
+const { useStagingAccess } = require('./access');
 
-const STAGING_URL = process.env.STAGING_URL || 'https://concenmate.github.io/concenmate-staging/';
+const STAGING_URL = process.env.STAGING_URL || 'https://staging.concenmate.com/';
 
 const DEVICES = [
   // engine：'webkit' = Safari 引擎（iPhone／iPad 真係用緊嘅），'chromium' = Chrome 引擎（Android／電腦）
@@ -40,6 +41,7 @@ for (const d of DEVICES) {
         hasTouch: d.mobile,
         locale: 'zh-HK',
       });
+      await useStagingAccess(context);
       // 一開網站就用指定語言
       await context.addInitScript((code) => {
         try { localStorage.setItem('concenmate_lang', code); } catch (e) {}

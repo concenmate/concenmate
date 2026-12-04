@@ -1,12 +1,24 @@
 // Cloudflare Workers 靜態網站設定（2026-12-04，取代 GitHub Pages）
 // 只發佈 web/ 資料夾；functions、docs、tests、mobile 等不會上載
+// - 正式網站：Worker「concenmate」，部署指令 npx wrangler deploy
+// - Staging：Worker「concenmate-staging」，部署指令 npx wrangler deploy --env staging
+//   網址 staging.concenmate.com，由 Cloudflare Access 鎖住；網站按網址自動用測試資料庫
 {
   "name": "concenmate",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./web"
   },
-  // 未設定網域前先用 workers.dev 測試網址
   "workers_dev": true,
-  "preview_urls": true
+  "preview_urls": true,
+  "env": {
+    "staging": {
+      "routes": [
+        { "pattern": "staging.concenmate.com", "custom_domain": true }
+      ],
+      // Staging 只經 staging.concenmate.com（有門口驗證）進入，關閉 workers.dev 及預覽網址
+      "workers_dev": false,
+      "preview_urls": false
+    }
+  }
 }

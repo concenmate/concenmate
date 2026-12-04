@@ -27,8 +27,8 @@ concenmate/                 （私人 repo）
 ## 階段 0：搬發佈平台（每步都可以還原）
 
 - [x] 0.1（2026-12-04 完成：規則測試 135 pass、App 打包正常、已 push platform 分支）在 `~/Projects/concenmate` clone repo；開 `platform` 分支，把網站搬入 `web/`，加入 docs、tests、mobile、tools、.gitignore；更新所有路徑（App 打包、測試、部署文件）。正式網站在切換前仍由 main 分支的 GitHub Pages 提供，不受影響
-- [ ] 0.2 Cloudflare Pages 連接 repo（輸出資料夾 `web`），用 `platform` 分支的預覽網址測試（自動用測試資料庫）；Firebase 測試專案加入新網域（授權網域、API 金鑰網站限制、App Check reCAPTCHA 金鑰、Storage CORS）
-- [ ] 0.3 建立 `staging` 分支及 `staging.concenmate.com`，加 Cloudflare Access（電郵驗證碼＋e2e 用 service token）；e2e 改指向新 Staging；驗證電郵等連結改用新網址
+- [x] 0.2（2026-12-04 完成：Worker「concenmate」連接 repo，platform 分支部署成功，concenmate.concenmate-study.workers.dev 正常顯示並自動用測試資料庫；workers.dev 只作臨時測試，不加入 Firebase 授權）Cloudflare Pages 連接 repo（輸出資料夾 `web`），用 `platform` 分支的預覽網址測試（自動用測試資料庫）；Firebase 測試專案加入新網域（授權網域、API 金鑰網站限制、App Check reCAPTCHA 金鑰、Storage CORS）
+- [ ] 0.3（Cloudflare Workers 自訂網域只接主要分支，所以 Staging 另開 Worker「concenmate-staging」，部署指令 npx wrangler deploy --env staging，網域寫在 wrangler.jsonc）建立 `staging` 分支及 `staging.concenmate.com`，加 Cloudflare Access（電郵驗證碼＋e2e 用 service token）；e2e 改指向新 Staging；驗證電郵等連結改用新網址
 - [ ] 0.4 切換正式網站：合併入 main，Cloudflare Pages 加入 concenmate.com 及 www；保安標頭改寫在 `web/_headers`（有版本紀錄），之後移除 Cloudflare 控制台的 Transform Rule；測試正式網站及 App
 - [ ] 0.5 repo 轉 Private；停用 GitHub Pages；封存 concenmate-staging repo
 - [ ] 0.6 更新文件（ARCHITECTURE、SECURITY-SETTINGS、部署流程）及 Claude 技能（部署流程、檔案路徑）
