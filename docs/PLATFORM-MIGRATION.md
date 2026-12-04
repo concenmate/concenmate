@@ -6,7 +6,7 @@
 
 - 所有程式碼、文件、測試、App 放入同一個私人 repo（monorepo）：`concenmate/concenmate`，保留全部歷史紀錄
 - repo 搬出 iCloud，放在 `~/Projects/concenmate`，每部 Mac 各自由 GitHub clone，以 git push／pull 同步（設計圖、市場推廣等非程式檔可留在 iCloud）
-- 網站發佈由 GitHub Pages 改為 Cloudflare Pages（私人 repo 免費）
+- 網站發佈由 GitHub Pages 改為 Cloudflare Workers 靜態網站（Cloudflare 現行建議做法，Pages 已列為舊方法；私人 repo 免費；設定檔 wrangler.jsonc）
 - Staging 改為 `staging.concenmate.com`（staging 分支自動部署），以 Cloudflare Access 鎖住；e2e 測試用 Access service token
 - 管理後台日後獨立為 `admin.concenmate.com`（階段 2），同樣以 Cloudflare Access 鎖住
 
@@ -26,7 +26,7 @@ concenmate/                 （私人 repo）
 
 ## 階段 0：搬發佈平台（每步都可以還原）
 
-- [x] 0.1（2026-12-05 檔案已整理，待測試及 push）在 `~/Projects/concenmate` clone repo；開 `platform` 分支，把網站搬入 `web/`，加入 docs、tests、mobile、tools、.gitignore；更新所有路徑（App 打包、測試、部署文件）。正式網站在切換前仍由 main 分支的 GitHub Pages 提供，不受影響
+- [x] 0.1（2026-12-04 完成：規則測試 135 pass、App 打包正常、已 push platform 分支）在 `~/Projects/concenmate` clone repo；開 `platform` 分支，把網站搬入 `web/`，加入 docs、tests、mobile、tools、.gitignore；更新所有路徑（App 打包、測試、部署文件）。正式網站在切換前仍由 main 分支的 GitHub Pages 提供，不受影響
 - [ ] 0.2 Cloudflare Pages 連接 repo（輸出資料夾 `web`），用 `platform` 分支的預覽網址測試（自動用測試資料庫）；Firebase 測試專案加入新網域（授權網域、API 金鑰網站限制、App Check reCAPTCHA 金鑰、Storage CORS）
 - [ ] 0.3 建立 `staging` 分支及 `staging.concenmate.com`，加 Cloudflare Access（電郵驗證碼＋e2e 用 service token）；e2e 改指向新 Staging；驗證電郵等連結改用新網址
 - [ ] 0.4 切換正式網站：合併入 main，Cloudflare Pages 加入 concenmate.com 及 www；保安標頭改寫在 `web/_headers`（有版本紀錄），之後移除 Cloudflare 控制台的 Transform Rule；測試正式網站及 App

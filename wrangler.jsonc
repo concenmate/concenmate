@@ -1,0 +1,12 @@
+// Cloudflare Workers 靜態網站設定（2026-12-04，取代 GitHub Pages）
+// 只發佈 web/ 資料夾；functions、docs、tests、mobile 等不會上載
+{
+  "name": "concenmate",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web"
+  },
+  // 未設定網域前先用 workers.dev 測試網址
+  "workers_dev": true,
+  "preview_urls": true
+}
