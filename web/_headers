@@ -1,0 +1,8 @@
+# 保安標頭（2026-12-04 由 Cloudflare 控制台 Transform Rule 搬入程式碼，有版本紀錄）
+# Referrer-Policy 唔可以用 same-origin / no-referrer：Firebase 瀏覽器 API 金鑰按網站來源限制，要靠 Referer
+# 刻意未加 Content-Security-Policy 同 Permissions-Policy（外部程式多；溫習室要用鏡頭同咪）
+# HSTS 由 Cloudflare 控制台 SSL/TLS → Edge Certificates 設定（6 個月，唔包子網域）
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
